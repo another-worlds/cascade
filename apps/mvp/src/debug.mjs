@@ -37,7 +37,9 @@ const PLACE_GROUPS = [
  * What the newest build brought, in the order it was asked for: the first group
  * of the menu. The starts live in their own groups, here they have a short name.
  */
-const FRESH = {id: 'fresh', label: 'Новое 25.12', refs: [
+const FRESH = {id: 'fresh', label: 'Новое 26.12', refs: [
+  ['fell_air', 'Гибель на дороге: воздух кончается'],
+  ['fell_road', 'После гибели: вещи лежат у дороги'],
   ['truck_stands', 'Чужой «Вол»: выгнать водителя, вынуть деталь'],
   ['call_board', 'Ремонт на дороге: взять наряд в гараже'],
   ['call_road', 'Ремонт на дороге: «Вол» встал'],

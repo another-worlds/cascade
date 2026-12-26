@@ -253,6 +253,11 @@ export async function createHands(R) {
     if (d.slot === 'sling' && !R.gunkit?.odd?.({id: d.id, data: d}) && (!p.sling || !p.sling2)) return 'sling'; // folded or in parts it goes into the pack
     return 'pack';
   }
+  /** The same in words for the visor; nothing when G would not put it away. */
+  function goesTo(d) {
+    const where = d.slot === 'back' ? (person().back ? null : 'sling') : placeFor(d);
+    return !where || (where === 'pack' && !person().back) ? '' : ` · G — ${{belt: 'на пояс', hip: 'на бедро', sling: 'на спину', pack: 'в рюкзак'}[where]}`;
+  }
   function stow({then = null, slot = null, to = null} = {}) {
     if (!held) return false;
     const h = held, where = slot != null ? 'belt' : to === 'pack' ? 'pack' : placeFor(h.data);
@@ -498,7 +503,7 @@ export async function createHands(R) {
         const d = focus.e.data, two = isTwo(d.kind);
         const own = d.owner && d.owner !== 'player' && !d.stolen && !focus.e.may;
         if (focus.e.where === 'placed') return [describe(d) + (own ? ' · чужое' : ''), `E — взять${own || focus.e.foreign ? ' (это кража)' : ''}${(focus.e.tag === 'box' && !boxes.laid) || focus.e.shut ? ' · F — закрыть' : ''}`];
-        return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять · G — ${placeFor(d) === 'pack' ? 'в рюкзак' : 'на пояс'}`];
+        return [describe(d) + (own ? ' · чужое' : ''), own ? 'E — взять (это кража)' : two ? 'E — взять двумя руками' : `E — взять${goesTo(d)}`];
       }
       if (held && g.t - takenT < 5 && !R.W.tool && !R.arms?.armed) return [describe(held.data), inCab() ? keysOf(held.data).replace('X — поставить', 'X — на место в кабине') : keysOf(held.data)];
       return pack.prompt();

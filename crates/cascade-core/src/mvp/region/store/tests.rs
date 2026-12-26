@@ -445,7 +445,7 @@ fn a_death_and_an_arrest_leave_the_stores_alone() {
     let id = w.thing_make("carbine", Value::Null, in_store("settlement"));
     let bag = w.thing_make("backpack", Value::Null, in_store("settlement"));
     let food = w.thing_make("ration", Value::Null, TLoc::Box { id: bag.clone() });
-    w.region_wake();
+    w.region_wake(None);
     w.thing_drop_all_to("prison", "gate_things");
     assert_eq!(at(&w, &id), in_store("settlement"));
     assert_eq!(at(&w, &bag), in_store("settlement"));

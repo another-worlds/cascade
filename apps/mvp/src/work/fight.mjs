@@ -364,7 +364,10 @@ export function createFight(W) {
     g.checks.deaths = (g.checks.deaths ?? 0) + 1;
     g.checks.log.push({t: +g.t.toFixed(2), ev: 'respawn', deaths: d.deaths, ship_claimed: d.ship_claimed});
     if (inBed && d.bed.place === 'prison') W.toast('Вы очнулись в камере', 'врач каторги своё дело знает · срок идёт дальше', 9);
-    else W.toast(inBed ? 'Вы очнулись на своей койке' : 'Вы очнулись в «Куполе»', d.ship_claimed ? 'судно возвращено страховкой на Площадку 1' : 'вас нашли и довезли · вещи при вас, скафандр цел', 9);
+    else {
+      const ship = d.ship_claimed ? 'судно возвращено страховкой на Площадку 1' : null, things = d.left ? 'вещи остались там, где вы упали · точка на браслете' : R ? 'скафандр цел' : 'вещи при вас, скафандр цел';
+      W.toast(inBed ? 'Вы очнулись на своей койке' : 'Вы очнулись в «Куполе»', [ship ?? (d.left ? null : 'вас нашли и довезли'), things].filter(Boolean).join(' · '), 9);
+    }
   }
 
   // ---- drawing (and the animation that runs drawn or not)

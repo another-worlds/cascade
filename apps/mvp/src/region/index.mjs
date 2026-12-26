@@ -40,6 +40,7 @@ import {createStory} from './story.mjs';
 import {createHelper} from './helper.mjs';
 import {createAid} from './aid.mjs';
 import {createBay} from './bay.mjs';
+import {createFell} from './fell.mjs';
 import {createCalls} from './calls.mjs';
 import {severOf, severLink} from './sever.mjs';
 import {troubleLink} from './trouble.mjs';
@@ -186,13 +187,14 @@ export async function createRegion({core, game, view, devices, work, places, pau
   R.helper = createHelper(R);
   R.aid = createAid(R);
   R.bay = createBay(R);
+  R.fell = createFell(R);
   R.calls = createCalls(R);
   R.sever = severOf(R); severLink(R); troubleLink(R);
   R.crew = createCrew(R);
   await part('locks', 'Шлюзы', createLocks);
   R.air = createPlaceSounds(R);
   // Keys go through the parts in this order, prompts too.
-  R.parts = [R.screens, R.diag, R.cabin, R.vehicles, R.prison, R.law, R.folk, R.watch, R.squads, R.gunkit, R.arms, R.shops, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.stores, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.helper, R.aid, R.bay, R.calls, R.crew, R.story, R.roads, R.ground, R.locks, R.air, R.diag.last];
+  R.parts = [R.screens, R.diag, R.cabin, R.vehicles, R.prison, R.law, R.folk, R.watch, R.squads, R.gunkit, R.arms, R.shops, R.forge, R.shift, R.labour, R.rest, R.seats, R.vending, R.hands, R.stores, R.daily, R.aboard, R.net, R.piles, R.tare, R.lean, R.helper, R.aid, R.bay, R.fell, R.calls, R.crew, R.story, R.roads, R.ground, R.locks, R.air, R.diag.last];
   // The parts' own starts for the debugger (GAMEPLAY.md, `jumps`).
   R.jumpList = () => [...R.parts.flatMap((p) => (typeof p?.jumps === 'function' ? p.jumps() : p?.jumps) ?? []), ...VIEWS, ...HALLS];
   /** What is under the feet there, for the footsteps: null when it is not ours. */

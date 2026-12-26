@@ -159,7 +159,7 @@ export function createModel({core, game, work, region, places}) {
   // ---------------------------------------------------------------- targets
   /**
    * A point the band can lead to, from what the core gives: {place, spot} |
-   * {place, terminal} | {car} | {node} | {x, z}, a label, and `at`, the point
+   * {place, terminal} | {place, pos} | {car} | {node} | {x, z}, a label, and `at`, the point
    * the core found itself (system). Returns {id, name, place?, pos?
    * (place-local), xz?, dest?, car?} or null.
    */
@@ -172,6 +172,8 @@ export function createModel({core, game, work, region, places}) {
       const s = (P?.spots ?? []).find((x) => x.id === spot) ?? (P?.terminals ?? []).find((x) => x.id === spot) ?? (P?.pads ?? []).find((x) => x.id === spot);
       if (s) { out.pos = (s.pos ?? s.center).slice(); out.id = `${t.place}:${spot}`; out.kind = s.kind ?? 'pad'; if (!out.name) out.name = s.name ? cap1(s.name) : POINT_NAME[s.kind] ? `${POINT_NAME[s.kind]} · ${m.placeShort(t.place)}` : m.placeShort(t.place); }
     }
+    // A point of a place in its own metres, with no spot there.
+    if (t.place && Array.isArray(t.pos) && g.frames[t.place]) out.pos = t.pos.slice();
     if (t.car) {
       const v = m.vehicles().find((x) => x.id === t.car);
       if (v?.xz) { out.xz = v.xz.slice(); out.car = t.car; out.kind = 'vehicle'; out.id = `v:${t.car}`; out.brief = v.spec.short ?? v.name; if (!out.name) out.name = v.name; }
@@ -254,6 +256,14 @@ export function createModel({core, game, work, region, places}) {
     return {id: `amends:${org}`, src: 'amends', part: 'now', raw: a, group: 'active', icon: 'law', kind: 'Отработка', title: a.left > 0 ? `Отработать ${a.left} кр` : `Вернуть доверие: ещё ${a.need}`,
       text: a.left > 0 ? `Любая работа ${who} идёт в счёт штрафа, плата считается вдвое.` : `Любая работа ${who} без платы, доверия за неё втрое больше.`, org, pay: null, rep: null, until: num(a.until), steps, now: steps[0], target: (on ?? free)?.target ?? null, drop: {kind: 'law_amends', org, quit: true}};
   }
+  /** What was on the player lies where they fell (region/fell.rs): the band leads back to it. */
+  function fellTask(f) {
+    const all = (f.names ?? []).map((x) => x.toLowerCase()), n = all.length, what = `${all.slice(0, 2).join(', ')}${n > 2 ? ` и ещё ${n - 2}` : ''}`;
+    const now = {id: `take${n}`, text: `Забрать: ${what}`, done: false, now: true};
+    return {id: `fell:${f.no}`, src: 'fell', part: 'now', raw: f, group: 'active', icon: 'things', kind: 'Ваши вещи', title: `Вернуться за вещами: ${f.name}`,
+      text: `Лежат там, где вы упали${f.car ? `, у машины «${f.car}»` : ''}: ${all.join(', ')}.`, org: null, pay: null, rep: null, until: null,
+      steps: [now], now, target: m.resolve({label: 'Ваши вещи', place: f.place?.id, pos: f.place?.pos}, f.at), drop: {kind: 'fell_forget', no: f.no}};
+  }
   const HAUL = {freight: ['truck', 'Перевозка'], salvage: ['cargo', 'Спасти груз'], escort: ['apc', 'Охрана'], repair: ['repair', 'Ремонт'], deliver: ['cargo', 'Доставка'], raid: ['raid', 'Бой']};
   function haulTask(j) {
     const now = j.status === 'open' ? null : (j.steps ?? []).find((x) => x.now) ?? (j.steps ?? []).find((x) => !x.done), [icon, kind] = HAUL[j.kind] ?? ['jobs', 'Работа'], care = R?.tare?.care(j) ?? null;
@@ -280,6 +290,7 @@ export function createModel({core, game, work, region, places}) {
     for (const j of m.st.calls?.jobs ?? []) out.push({...common(j, `call:${j.id}`), ...callTask(j)});
     for (const j of m.st.forge?.jobs ?? []) out.push({...common(j, `shop:${j.id}`), ...shopTask(j)});
     for (const [org, a] of Object.entries(m.st.law?.amends ?? {})) out.push(amendsTask(org, a, out));
+    for (const f of m.st.fell ?? []) out.push(fellTask(f));
     const cur = work?.wrist ? work.wrist().task : null;
     const carried = (m.ws.contracts ?? []).find((c) => c.status === 'accepted');
     if (cur && (cur.steps ?? []).length) {

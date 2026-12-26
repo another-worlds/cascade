@@ -542,6 +542,8 @@ export function createVehicles(R) {
   function step(dt) {
     if (g.t - slowT > 0.2 || g.t < slowT) { slowT = g.t; slowLook(); }
     door = doorAt(); // the machines of a vehicle hang beside its doors: the nearer one has the dot (diag/module.mjs)
+    const lies = R.hands?.focus; // what lies at the foot of the door and is nearer to the dot is taken first
+    if (door && lies?.kind === 'thing' && lies.e?.where === 'world' && lies.score < door.score) door = null;
     // Not only when it is drawn: what is near stops the body.
     const eye = game.eyeWorld();
     for (const c of cars) if (c) c.d = dist(c.pos, eye);

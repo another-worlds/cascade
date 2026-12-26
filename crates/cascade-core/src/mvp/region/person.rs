@@ -790,8 +790,9 @@ impl World {
     /// The highest surface under `p` (its floors, solids and pads up to
     /// `step` metres above `p`), else the moon's ground, else `p` itself.
     pub(crate) fn surface_under(&self, p: V3, step: f64) -> Surface {
-        // The nearest place that this point can belong to.
-        let mut best: Option<(f64, usize)> = None;
+        // The places that this point can belong to, the nearest first: one may
+        // stand in the yard of another.
+        let mut near: Vec<(f64, usize)> = Vec::new();
         for (i, (_, pl)) in self.places.list.iter().enumerate() {
             let d = dist(pl.frame.origin, p);
             let r = if pl.region {
@@ -799,11 +800,15 @@ impl World {
             } else {
                 30_000.0
             };
-            if d <= r && best.is_none_or(|b| d < b.0) {
-                best = Some((d, i));
+            if d <= r {
+                near.push((d, i));
             }
         }
-        if let Some((_, i)) = best {
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let best = near.first().copied();
+        // How far under the point the surface is, and it.
+        let mut found: Option<(f64, Surface)> = None;
+        for (_, i) in near {
             let (pid, pl) = &self.places.list[i];
             let l = pl.frame.to_local(p);
             let mut top: Option<f64> = None;
@@ -842,13 +847,21 @@ impl World {
                     .surface_height(super::super::terrain::MOON, norm(r));
                 g <= h + step && h - g < l[1] - y
             };
-            if let Some(y) = top.filter(|y| !covered(*y)) {
-                return Surface {
+            let Some(y) = top.filter(|y| !covered(*y)) else {
+                continue;
+            };
+            let down = l[1] - y;
+            if found.as_ref().is_none_or(|f| down < f.0 - 1e-6) {
+                let s = Surface {
                     place: pid.clone(),
                     pos: pl.frame.to_system([l[0], y, l[2]]),
                     up: pl.frame.y,
                 };
+                found = Some((down, s));
             }
+        }
+        if let Some((_, s)) = found {
+            return s;
         }
         // The moon's own ground.
         let r = sub(p, MOON_CENTER);

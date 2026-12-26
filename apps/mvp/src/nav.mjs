@@ -64,6 +64,8 @@ export function createNav({core, game, view, places, devices, work, region, sett
     const t = m.trackedTask(), on = t && t.group === 'active' && t.src !== 'work' && t.src !== 'contract';
     const key = on ? `${t.id}|${t.now?.id ?? t.now?.text ?? ''}` : null;
     if (key === m.autoKey) return;
+    // To what one left where one fell the way begins at a distance: not at that very moment, not among the things.
+    if (t?.src === 'fell' && (g.anim || (m.distTo(t.target) ?? 1e9) < 40)) return;
     const by = m.target?.task;
     m.autoKey = key;
     if (m.target && !by) return;

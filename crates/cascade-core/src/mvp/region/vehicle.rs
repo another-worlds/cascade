@@ -23,6 +23,7 @@ use super::super::places::{Frame, Places};
 use super::super::terrain::{MOON, MOON_CENTER, R_M, Terrain};
 use super::Region;
 use super::data::VehicleDef;
+use super::person::Surface;
 use super::roads::{Route, smooth_line};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -1793,11 +1794,22 @@ impl World {
         if self.law_locked() {
             return Err("дверь заперта: вы задержаны".into());
         }
-        let d = self.fleet_def(i).cloned().ok_or("нет такой машины")?;
-        let c = &self.region.fleet.cars[i];
-        if len(c.vel) > 4.0 {
+        if len(self.region.fleet.cars[i].vel) > 4.0 {
             return Err("остановите машину".into());
         }
+        let out = self.fleet_door_out(i, seat);
+        let s = out.ok_or("не открыть дверь: отъедьте")?;
+        let id = self.region.fleet.cars[i].id.clone();
+        self.fleet_player_out();
+        self.fact("vehicle_leave", json!({"vehicle": id}));
+        Ok(json!({"car": id, "feet": s.pos, "place": s.place}))
+    }
+
+    /// The ground beside a vehicle where who sits on this seat gets out: at its
+    /// own door, at the other one, before or behind. None: shut in all round.
+    pub(crate) fn fleet_door_out(&self, i: usize, seat: usize) -> Option<Surface> {
+        let d = self.fleet_def(i)?;
+        let c = &self.region.fleet.cars[i];
         let sd = d.seats.get(seat).cloned().unwrap_or_default();
         let w = d.wid * 0.5 + 0.75;
         let l = d.len * 0.5 + 0.9;
@@ -1809,15 +1821,15 @@ impl World {
             [0.0, 0.0, l],
             [0.0, 0.0, -l],
         ];
-        let out = tries.iter().find_map(|t| {
+        tries.iter().find_map(|t| {
             let s = self.surface_under(c.to_system([t[0], t[1] + 1.0, t[2]]), 0.2);
             self.fleet_clear(i, mad(s.pos, s.up, 0.9), 0.4).then_some(s)
-        });
-        let s = out.ok_or("не открыть дверь: отъедьте")?;
-        let id = c.id.clone();
-        self.fleet_player_out();
-        self.fact("vehicle_leave", json!({"vehicle": id}));
-        Ok(json!({"car": id, "feet": s.pos, "place": s.place}))
+        })
+    }
+
+    /// Is a ball of `r` at a system point free of walls and vehicles?
+    pub(crate) fn fleet_room(&self, p: V3, r: f64) -> bool {
+        self.fleet_clear(usize::MAX, p, r)
     }
 
     /// The player is no longer in a vehicle (left it, died, was taken out).

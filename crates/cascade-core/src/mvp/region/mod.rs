@@ -36,6 +36,7 @@ pub mod daily;
 pub mod data;
 pub mod day;
 pub mod diag;
+pub mod fell;
 pub mod folk;
 pub mod forge;
 pub mod geo;
@@ -97,6 +98,7 @@ pub struct Region {
     pub voice: voice::Voice,
     pub sever: sever::Sever,
     pub bay: bay::Bay,
+    pub fell: fell::Fell,
     pub life: life::Life,
     pub oust: oust::Oust,
     pub cabin: cabin::Cabin,
@@ -194,10 +196,20 @@ pub const SCENARIOS: &[(&str, &[&str])] = &[
     ("gunkit", gunkit::STAGES),
     ("diag", diag::STAGES),
     ("bay", bay::STAGES),
+    ("fell", fell::STAGES),
     ("helper", helper::STAGES),
     ("aid", aid::STAGES),
     ("calls", calls::STAGES),
 ];
+
+/// Where the player wakes: the bed, the feet's system position beside it, and
+/// how many things lie where they fell.
+pub(crate) struct Bed {
+    pub place: String,
+    pub spot: String,
+    pub feet: V3,
+    pub left: usize,
+}
 
 impl World {
     /// Run the district for `dt` seconds of world time (at most 1 s).
@@ -231,6 +243,7 @@ impl World {
         self.voice_tick(dt);
         self.sever_tick();
         self.bay_tick();
+        self.fell_tick();
         self.life_tick(dt);
         self.oust_tick(dt);
         self.story_tick(dt);
@@ -259,6 +272,7 @@ impl World {
             .or_else(|| self.gunkit_act(kind, a))
             .or_else(|| self.diag_act(kind, a))
             .or_else(|| self.bay_act(kind, a))
+            .or_else(|| self.fell_act(kind, a))
             .or_else(|| self.helper_act(kind, a))
             .or_else(|| self.aid_act(kind, a))
             .or_else(|| self.calls_act(kind, a))
@@ -333,6 +347,7 @@ impl World {
             "gunkit": self.gunkit_json(),
             "diag": self.diag_json(),
             "bay": self.bay_json(),
+            "fell": self.fell_json(),
             "helper": self.helper_json(),
             "aid": self.aid_json(),
             "calls": self.calls_json(),
@@ -362,6 +377,7 @@ impl World {
         self.arms_leave();
         self.shops_leave();
         self.region.arms.clouds.clear();
+        self.fell_return();
         self.folk_calm();
         // Every start of a story has what the first morning had on the body.
         for kind in ["carbine", "multitool"] {
@@ -380,6 +396,7 @@ impl World {
             .or_else(|| self.gunkit_setup(scenario, stage))
             .or_else(|| self.diag_setup(scenario, stage))
             .or_else(|| self.bay_setup(scenario, stage))
+            .or_else(|| self.fell_setup(scenario, stage))
             .or_else(|| self.helper_setup(scenario, stage))
             .or_else(|| self.aid_setup(scenario, stage))
             .or_else(|| self.calls_setup(scenario, stage))
@@ -393,9 +410,9 @@ impl World {
             .or_else(|| Some(Err(format!("нет начала {scenario} · {stage}"))))
     }
 
-    /// Where the player wakes after a death: (place, bed's spot, the feet's
-    /// system position beside it). The prison keeps its own; else the hostel.
-    pub(crate) fn region_wake(&mut self) -> Option<(String, String, V3)> {
+    /// Where the player wakes after a death. The prison keeps its own; else it
+    /// is the hostel, and what was carried lies where they fell.
+    pub(crate) fn region_wake(&mut self, fall: Option<&fell::Fall>) -> Option<Bed> {
         if !self.region.on {
             return None;
         }
@@ -406,14 +423,21 @@ impl World {
         p.water = p.water.max(55.0);
         p.air_s = p.air_max_s;
         p.choke = 0.0;
-        let place = self
-            .prison_wake()
-            .unwrap_or_else(|| ("hostel".into(), "hostel_bed_1".into()));
+        let mut left = 0;
+        let place = self.prison_wake().unwrap_or_else(|| {
+            left = fall.map_or(0, |f| self.fell_lay(f));
+            ("hostel".into(), "hostel_bed_1".into())
+        });
         let (s, at) = self.spot(&place.0, &place.1)?;
         let feet = local3(&s["exit"])
             .and_then(|q| self.places.get(&place.0).map(|p| p.frame.to_system(q)))
             .unwrap_or(at);
-        Some((place.0, place.1, feet))
+        Some(Bed {
+            place: place.0,
+            spot: place.1,
+            feet,
+            left,
+        })
     }
 
     // ----- shots -----

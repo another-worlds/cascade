@@ -141,6 +141,24 @@ fn deck_under(l: V3, step: f64) -> Option<f64> {
         .max_by(f64::total_cmp)
 }
 
+/// A point of the deck under this one of the ship's frame, or the nearest one
+/// of the deck when there is none under it.
+pub(crate) fn deck_near(l: V3) -> V3 {
+    if let Some(y) = deck_under(l, 0.1) {
+        return [l[0], y, l[2]];
+    }
+    let on = |t: &Top| {
+        let mid = |v: f64, a: f64, b: f64| {
+            let edge = 0.2_f64.min((b - a) * 0.5);
+            v.clamp(a + edge, (b - edge).max(a + edge))
+        };
+        [mid(l[0], t[0], t[2]), t[4], mid(l[2], t[1], t[3])]
+    };
+    (inside().tops.iter().map(on))
+        .min_by(|a, b| dist(*a, l).total_cmp(&dist(*b, l)))
+        .unwrap_or(l)
+}
+
 impl World {
     // ----- the ship as a place -----
 

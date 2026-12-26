@@ -985,18 +985,24 @@ impl World {
             json!({"npc": npc, "damage": dmg, "armour": armour, "health": health, "at": at, "from": from}),
         );
         if health == 0 {
-            self.player_dies(npc);
+            self.player_dies(npc, at);
         }
     }
 
     /// Death: the body wakes in the settlement, the ship is claimed back to
-    /// its pad there, the gunmen still standing go back to their posts.
-    fn player_dies(&mut self, by: &str) {
+    /// its pad there, the gunmen still standing go back to their posts. In the
+    /// district what was on the body lies where it fell (region/fell.rs), and
+    /// a cell is as empty as it was: a death makes no charge.
+    fn player_dies(&mut self, by: &str, at: V3) {
         let deaths = self.fight.fighter.deaths + 1;
-        self.fight.fighter = Fighter {
-            deaths,
-            ..Fighter::default()
-        };
+        let fall = self.region.on.then(|| self.fell_here(at));
+        let was = std::mem::take(&mut self.fight.fighter);
+        self.fight.fighter.deaths = deaths;
+        if self.region.on {
+            self.fight.fighter.battery = was.battery;
+            // One that was just going in goes back into the pocket.
+            self.fight.fighter.spares = was.spares + i64::from(was.reload_until.is_some());
+        }
         self.fight.body = None;
         self.fleet_player_out();
         for o in self.fight.outposts.iter_mut() {
@@ -1033,14 +1039,15 @@ impl World {
         }
         let mut spawn = self.places.get(wake).map(|p| p.frame.to_system(p.spawn));
         // A bed of the district, when there is one (EX-4: a death ends in a bed).
-        let bed = self.region_wake();
-        if let Some((_, _, at)) = &bed {
-            spawn = Some(*at);
+        let bed = self.region_wake(fall.as_ref());
+        if let Some(b) = &bed {
+            spawn = Some(b.feet);
         }
-        let bed = bed.map(|(place, spot, _)| json!({"place": place, "spot": spot}));
+        let left = bed.as_ref().map_or(0, |b| b.left);
+        let bed = bed.map(|b| json!({"place": b.place, "spot": b.spot}));
         self.fact(
             "death",
-            json!({"deaths": deaths, "wake": wake, "spawn": spawn, "bed": bed, "ship_claimed": claimed}),
+            json!({"deaths": deaths, "wake": wake, "spawn": spawn, "bed": bed, "left": left, "ship_claimed": claimed}),
         );
     }
 

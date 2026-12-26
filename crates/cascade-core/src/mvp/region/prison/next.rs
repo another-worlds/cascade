@@ -170,6 +170,13 @@ impl World {
                 &c.stash.terminal,
                 "Стереть запись в реестре схрона",
             )
+        } else if let Some(at) = self.fell_has(&c.hack.chip) {
+            // It lies where the player fell (fell.rs), not in the box again.
+            Next {
+                text: "Забрать «Ключ реестра» там, где вы упали".into(),
+                target: json!({"label": "Ваши вещи"}),
+                at: Some(at),
+            }
         } else {
             stash("spot", &c.stash.keys, "Взять «Ключ реестра» в ящике схрона")
         })

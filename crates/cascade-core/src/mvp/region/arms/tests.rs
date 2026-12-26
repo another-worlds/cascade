@@ -313,7 +313,7 @@ fn an_unpaid_weapon_does_not_fire_and_hangs_again_after_a_death() {
     assert_eq!(r["ok"], false, "{r}");
     assert!(r["reason"].as_str().unwrap().contains("оплатите"), "{r}");
     // Killed with it in the hands: he wakes elsewhere and is no thief.
-    w.region_wake();
+    w.region_wake(None);
     assert!(w.region.arms.unpaid.is_empty());
     stand(&mut w, "hostel", [0.0, 1.65, 0.0]);
     run(&mut w, 0.5);
