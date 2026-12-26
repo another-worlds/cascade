@@ -1,0 +1,11 @@
+// The sample houses: whether a hectare of them holds what the fabric of the city asks for, and whether each part of the form answers somebody.
+//   node houses.mjs            the limits О1…О5 of docs/design/city-update/houses.md
+import {fileURLToPath} from 'node:url'; import {read, bench, n0, f1} from './place.mjs';
+export const G = read('./houses.json', import.meta.url); const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1], {say, judge} = bench(main, 'check');
+export const houses = G.houses.map((h) => ({...h, perHa: 1e4 / (h.wide * h.deep), gives: h.holds * 1e4 / (h.wide * h.deep)}));
+const thin = houses.filter((h) => h.ask.length < 3 || h.ask.some((a) => !a[0] || !a[1])); judge('О1', !thin.length, `домов ${houses.length}, у каждого тот, кто просит, и по ${Math.min(...houses.map((h) => h.ask.length))} просьбы; на каждую отвечает своя часть дома`);
+const out = []; for (const h of houses) { const q = G.ha[h.kind]; if (!q) continue; const near = G.near[h.kind], want = near ? q[0] * near[0] : q[0], part = h.gives / want; out.push([h, want, part]); say(`   ${h.name}: на гектаре ${f1(h.perHa)}, даёт ${n0(h.gives)} ${h.unit}, нужно ${n0(want)}; ${n0(part * 100)} %`); }
+judge('О2', out.every((q) => q[2] >= .8 && q[2] <= 2.5), `гектар таких домов даёт от ${n0(Math.min(...out.map((q) => q[2])) * 100)} до ${n0(Math.max(...out.map((q) => q[2])) * 100)} % того, что просит ткань города, можно от 80 до 250`);
+const same = houses.flatMap((a, i) => houses.slice(i + 1).filter((b) => a.stuff === b.stuff || a.shape === b.shape)); judge('О3', !same.length, 'нет двух домов с одним материалом или одним силуэтом');
+const odd = houses.filter((h) => Math.abs(h.high - h.floor * h.floors) > .06 * h.high && !['nest', 'works', 'shop'].includes(h.id)); judge('О4', !odd.length, `высота складывается из этажей; у высотки ${f1(houses.at(-1).high)} м, это ${houses.at(-1).floors} этажей и ${Math.floor(houses.at(-1).high / G.floor.street)} улицы через ${f1(G.floor.street)} м`);
+const wind = houses.filter((h) => ['simple', 'craft', 'civic'].includes(h.kind) && !h.lee); judge('О5', !wind.length, 'где живут, учатся и чинят, западная стена глухая, двери и окна с подветренной стороны');

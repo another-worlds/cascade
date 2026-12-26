@@ -16,7 +16,7 @@ say(`Путь: ${Q.low}…${Q.top} м, до встречи ${n0(ride)} с, ст�
 const people = Q.seats * Q.man, rope = Q.ropes * Q.rope, hang = 2 * Q.empty + 2 * rope * (Q.top - Q.low), k = Q.slip + Q.start / 9.81;
 export const need = (up, down) => ((up - down) + k * (hang + up + down)) / (1 - k), worst = need(people, 0), usual = need(people / 2, people / 2) + Q.mean * people; // the usual trip: half full both ways, a quarter of a cabin of difference
 const pull = (Q.empty + Q.tank + people + rope * (Q.top - Q.low)) * 9.81 / 1000, safe = Q.ropes * Q.breaks / pull;
-const day = usual * trips * Q.hours / 1000, share = day / G.water.city; say(`   вода: на полную против пустой ${n0(worst)} кг, обычно ${n0(usual)}; за сутки ${n0(day)} т; с гряды ${G.water.ridge} м до ${Q.top} м идёт сама`);
+const T = Q.tonight, now = need(T.up * Q.man, T.down * Q.man), took = need(T.asked * Q.man, T.down * Q.man), day = usual * trips * Q.hours / 1000, share = day / G.water.city; say(`   вода: на полную против пустой ${n0(worst)} кг, обычно ${n0(usual)}; за сутки ${n0(day)} т; с гряды ${G.water.ridge} м до ${Q.top} м идёт сама`);
 const f = L.folk(); judge('К1', !f.length, f.length ? f.join('; ') : `${G.folk.length} человек, шагов от ${Math.min(...G.folk.map((p) => p.steps.length))} до ${Math.max(...G.folk.map((p) => p.steps.length))}, у каждого откуда, куда, след и посильный шаг`);
 const th = L.things(3.2); judge('К2', !th.length, th.length ? th.join('; ') : `вещей ${Object.keys(G.things).length}, каждую берут в каком-то шаге; ещё ${G.frame.length} частей, у каждой записана причина`);
 const m = L.marks(); judge('К3', !m.length, m.length ? m.join('; ') : `${G.marks.length} видов меток, у каждой читатель, дело и буква по расстоянию`);
@@ -27,4 +27,5 @@ const v = Q.speed + 9.81 * Q.late, stop = Q.speed * Q.late + 9.81 * Q.late ** 2 
 export const crowd = (t) => G.folk.map((p) => { const q = L.whereIs(p, t); return {id: p.id, at: q.at, walk: q.walk, to: q.to, do: p.steps[q.step][2]}; });
 if (main && mode === 'marks') console.log(L.table({macro: 'С другого берега и из воздуха', mezo: 'С площадки и в кабине', micro: 'У руки'}));
 if (main && mode === 'bake') { const t = +(process.argv[4] ?? G.now); bake(process.argv[3], 'cabin.mjs', {now: t, place: G.place, lift: Q, cab: C, crowd: crowd(t), things: Object.fromEntries(Object.entries(G.things).map(([i, q]) => [i, xyz(q[1])])), marks: G.marks.map(([id, s, o, , from, h, at]) => ({id, s, on: o, from, h, at: xyz(at)}))}); console.log(`${G.folk.length} people at ${clock(t)}`); }
-export const water = {worst, usual, day, share, safe, busy, stop}; J.end();
+say(`   сегодня в ${clock(G.now)}: вверх ${T.up}, вниз ${T.down}; наверху взяли ${n0(took)} кг на ${T.asked}, нужно ${n0(now)}, лишних ${n0(took - now)}, льют ${T.poured}`);
+export const water = {now, took, worst, usual, day, share, safe, busy, stop}; J.end();

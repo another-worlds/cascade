@@ -1,0 +1,75 @@
+{
+ "about": "The floors of the giants. Read by floors.mjs (limits, sheets) and by the scene. Metres. street: the outline of the giant at the level of each street, measured on the model of the city by a raster of six metres, streets counted from the zero of the port, the first of the two halves of «Раскол» from -1.",
+ "floor": 4.2,
+ "every": 12,
+ "lamp": 25.2,
+ "room": 8.4,
+ "deep": 3.0,
+ "belt": 3,
+ "stretch": 201.6,
+ "lit": 0.8,
+ "at_wall": 2,
+ "lampW": 150,
+ "stair": {"every": 201.6, "W": 30, "walk": 1.3},
+ "giants": [
+  {
+   "id": "rift",
+   "name": "«Раскол»",
+   "foot": -62,
+   "top": 1981,
+   "work": 15000,
+   "shifts": 3,
+   "MW": 200,
+   "said": [500, 1000],
+   "street": [
+    [14808, 18240, 17690, 15225, 16410, 16182, 15813, 17102, 13983, 15225, 14770, 14552, 12514, 12030, 9433, 11262, 11082, 9679, 7603, 8058, 7849, 6257, 6020, 5527, 3697, 3517, 3403, 3925, 3157, 2958, 3090, 4057, 2294, 2853, 2891, 4806, 4901, 4285, 2579, 1469, 1924],
+    [13111, 18638, 17955, 13158, 12381, 12277, 11926, 11092, 9717, 9556, 9423, 7508, 8030, 7110, 6664, 4986, 4901, 4749, 4522, 3868, 2768, 2683, 2626, 2408, 2029, 1147, 1157, 1100, 1081, 284]
+   ]
+  },
+  {
+   "id": "cascade",
+   "name": "«Каскад»",
+   "foot": -48,
+   "top": 1309,
+   "work": 9000,
+   "shifts": 3,
+   "said": [200, 500],
+   "street": [
+    [13481, 13613, 13556, 16220, 14068, 13158, 13272, 13367, 16590, 12732, 12267, 12779, 11651, 15329, 10618, 10580, 10874, 9945, 10381, 4351, 4076, 4020, 3441, 2910, 1858, 550]
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "port",
+   "name": "«Каскад» от порта",
+   "at": 3100,
+   "angle": 52
+  },
+  {
+   "id": "cleft",
+   "name": "«Раскол» от порта",
+   "at": 2300,
+   "angle": 60
+  },
+  {
+   "id": "market",
+   "name": "с рынка",
+   "at": 420,
+   "angle": 70
+  }
+ ],
+ "scene": {
+  "cut": 125560,
+  "open": 35011,
+  "triangles": 560176,
+  "numbers": 186,
+  "city": 29732133,
+  "own": 2576381,
+  "frames": {"with": [20, 12], "without": [22, 12], "why": "seconds of the same two frames, the cleft and «Каскад» from the port, 1920 points, 56 rays; an earlier pair gave 39 and 45 with the floors, but then the computer was busy with other work"},
+  "seconds": 26.6,
+  "belt": 0.017,
+  "pane": [1.85, 2.4]
+ },
+ "why": "city: triangles on the screen with every copy, own: without the copies, both counted in the scene without the floors; work and shifts from docs/world/places at 8847527d; said: what outsiders gave as the height, docs/design/city-update/net-silhouette.md, В11; two people at the wall of a room of 8.4 m is a guess [догадка]"
+}

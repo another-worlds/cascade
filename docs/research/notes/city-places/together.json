@@ -1,0 +1,41 @@
+{
+ "about": "One day for all six places: who comes from one place to another, by what way and when; what goes from hand to hand; what everybody must tell alike. Read by together.mjs. Minutes from 14:00, metres. Quotes must stand in the data of the places word for word.",
+ "lift": 2.5, "walk": 1.34, "chair": 2.0,
+ "places": {
+  "gate": {"file": "../city-gate/gate.json", "stops": {"L3.trade": 120, "trade": 60}, "why": "the stair of the deck goes to both, gate.md"},
+  "market": {"file": "./market.json", "stops": {"L3.5": 60}, "why": "the basket hangs under stop 6 of line 3, market.md; stop 6 is the sixth, number 5 in local.json"},
+  "wall": {"file": "./wall.json", "stops": {"home": 450, "L3.0": 450}, "lifts": 1, "why": "450 m from the stop «Жилая» to the west wall, the lift by house 4"},
+  "pilots": {"file": "./pilots.json", "stops": {"trade": 420, "L3.trade": 420}, "lifts": 1, "chair": 200, "why": "a lift in the bank up to 362 m, then the chair on the rope from the north bank"},
+  "hall": {"file": "./hall.json", "stops": {"L5.8": 560, "L5.9": 610}, "why": "line 5 goes through the lower tier of «Каскад», net.md"},
+  "cabin": {"file": "./cabin.json", "stops": {"trade": 290, "L3.trade": 290}, "lifts": 1, "why": "the stop «Порог» at 184 m, a lift from the street; for the landing at 362 m the same way by the lift of the docks"}
+ },
+ "fly": {"from": "hall", "to": "cabin", "pad": 490, "why": "the shuttle of the shift from «Каскад» to «Раскол», the one that comes to the post of the pilots at 15:32; its waits and its speed from local.json"},
+ "direct": [["market", "wall", 1200, 1, "on foot under the roof, 1.2 km and the lift"], ["pilots", "cabin", 200, 0, "the chair to the north bank and two hundred steps", 200]],
+ "same": [
+  {"what": "дом у мостов «Раскола»", "say": [["wall", "joint", "к мостам «Раскола»"], ["cabin", "dad", "домой, к мостам"], ["hall", "ear", "дом у мостов «Раскола»"], ["cabin", "ear", "домой, к мостам"], ["hall", "mech", "домой к мостам"], ["cabin", "mech", "домой, к мостам"]]},
+  {"what": "из зала домой летят челноком смены", "say": [["hall", "mech", "попутным челноком"], ["cabin", "mech", "попутным челноком"], ["cabin", "ear", "тем же челноком"]]},
+  {"what": "сварщик дока 416 живёт в Жилой 3 и спит до ночи", "say": [["gate", "welder", "на рынок, потом домой"], ["market", "welder", "домой, 1,2 км"], ["wall", "welder", "спит до десяти вечера"]]}
+ ],
+ "clock": [
+  {"what": "корабль В1-06 вывозят из доков", "at": 60, "say": [["hall", "mech", "корабль в 15:00 вывезли"]]},
+  {"what": "вагон с посылками", "at": 90, "say": [["market", "porter", "вагону 15:30"], ["wall", "courier", "вагона 15:30"]]},
+  {"what": "кольцо дома 12 встало", "at": 128, "say": [["wall", "crane", "поставил, крюк ещё держит"], ["cabin", "dad", "встало в 16:08"]]}
+ ],
+ "things": [
+  {"what": "пучок зелени", "hands": [["market", "kid", 89.5], ["wall", "teen", 114], ["wall", "gran", 115.5]]},
+  {"what": "посылки", "hands": [["market", "porter", 89.5], ["wall", "courier", 110]]},
+  {"what": "маска слесаря", "hands": [["market", "parent", 81], ["market", "maskman", 89.6], ["market", "parent", 90]]},
+  {"what": "бирка двигателя", "hands": [["hall", "mech", 156], ["cabin", "mech", 181]]}
+ ],
+ "folk": [
+  {"name": "сварщик дока 416", "steps": [["gate", "welder"], ["market", "welder"], ["wall", "welder"]]},
+  {"name": "подросток", "steps": [["gate", "kid"], ["market", "kid"], ["wall", "teen"]]},
+  {"name": "слесарь дока 474", "steps": [["market", "parent"], ["wall", "fitter"]]},
+  {"name": "покупатель с сеткой", "steps": [["market", "buyer"], ["wall", "shopper"]]},
+  {"name": "разносчик", "steps": [["pilots", "pot"], ["cabin", "pot"]]},
+  {"name": "лоцман каравана 7", "steps": [["pilots", "pilot"], ["cabin", "pilot"]]},
+  {"name": "стыковщик", "steps": [["wall", "joint"], ["cabin", "dad"]]},
+  {"name": "бортмеханик В1-06", "steps": [["hall", "mech"], ["cabin", "mech"]]},
+  {"name": "слушает колокол", "steps": [["hall", "ear"], ["cabin", "ear"]]}
+ ]
+}
