@@ -14,6 +14,57 @@ SHUT = ('refuge', 'arms', 'store')
 LETTER = {'A': 'А', 'B': 'Б', 'C': 'В'}
 
 
+K.SURF.update({'tint_a': ('#b7a588', .5, 0, 0, 0), 'tint_b': ('#8da096', .5, 0, 0, 0), 'tint_c': ('#a3b0b8', .5, 0, 0, 0), 'tint_d': ('#b58a70', .5, 0, 0, 0), 'tint_e': ('#c4b7a6', .5, 0, 0, 0)})
+K.PAINT.update({'tint_a', 'tint_b', 'tint_c', 'tint_d', 'tint_e'})
+K.GLOW.update({'s_amber': ('#ffb04a', 5.5), 's_green': ('#7dffb0', 4.0), 's_cyan': ('#7fdcff', 5.0), 's_rose': ('#ff9a8a', 4.5)})
+# Each house is clad by what it is for: families in smooth painted plates of their own colour, barracks in the ribs of the army, stores in armour laid like tiles, public rooms in plates with cut corners.
+SKIN = {'homes_1': 'smooth', 'homes_2': 'smooth', 'bath': 'smooth', 'bar_a': 'rib', 'bar_b': 'rib', 'lamps': 'rib', 'suits': 'rib', 'refuge': 'tile', 'arms': 'tile', 'store': 'tile', 'gauge': 'tile'}
+TINT = ('tint_a', 'white', 'tint_b', 'tint_e', 'tint_c', 'tint_d')
+SIGN = {'school': ('ШКОЛА', 's_cyan'), 'canteen': ('СТОЛОВАЯ', 's_amber'), 'kitchen': ('КУХНЯ', 's_amber'), 'office': ('КОНТОРА', 'name'), 'clinic': ('ЛАЗАРЕТ', 's_green'), 'lamps': ('ЖЕТОНЫ', 'name'), 'suits': ('СКАФАНДРЫ', 'name'),
+        'bath': ('БАНЯ', 's_rose'), 'garden': ('ОГОРОД', 's_green'), 'store': ('ЗАПАС', 'name'), 'gauge': ('ДАВЛЕНИЕ', 's_cyan'), 'refuge': ('УБЕЖИЩЕ', 's_green'), 'bar_a': ('КАЗАРМА А', 'name'), 'bar_b': ('КАЗАРМА Б', 'name')}
+
+
+def round_(w, h, r, n=4):
+    """A plate with round corners."""
+    r = min(r, w * .45, h * .45)
+    out = []
+    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        out += [(cx + r * math.cos(math.radians(a0 + 90 * i / n)), cy + r * math.sin(math.radians(a0 + 90 * i / n))) for i in range(n + 1)]
+    return out
+
+
+def clad(F, w, h, c, th, m, lip, style):
+    """One field of a wall by the kind of its house."""
+    if style == 'smooth':
+        shell(F, round_(w, h, .22), th, m, lip)
+    elif style == 'rib' and h > .3:        # pressed ribs, as on the first cells of the war
+        prism('dark', cut(w, h, .04), -.03, .02, F)
+        n = max(2, int(w / .30))
+        for i in range(n):
+            x = -w / 2 + w * (i + .5) / n
+            prism(m, [(x - w / n * .36, -h / 2 + .03), (x + w / n * .36, -h / 2 + .03), (x + w / n * .24, h / 2 - .03), (x - w / n * .24, h / 2 - .03)], .0, th * 1.15, F)
+    elif style == 'tile' and h > .3:       # armour in rows, each over the next one
+        n = max(1, round(h / .42))
+        for i in range(n):
+            y = -h / 2 + h * (i + .5) / n
+            G = F @ move(0, y, .02) @ spin(-.09, 'X')
+            for s in ((-1, 1) if (i % 2 and w > 1.4) else (0,)):
+                prism(m, cut(w / (2 if s else 1) - .05, h / n * 1.10, .05, s * w / 4, 0), .0, th * .9, G)
+    else:
+        shell(F, cut(w, h, c), th, m, lip)
+
+
+def blade(x, y, z, word, m, s=1):
+    """A sign that stands out over the street: read by whoever walks along it, from both sides."""
+    w = .20 * len(word) + .34
+    slab('slate', x - .05, x + .05, y - w - .1, y + .55, z + .50, z + .57, E4, .01)
+    for q in (-1, 1):
+        F = wall((x + q * .07, y - w / 2, z + .22), (q, 0, 0))
+        prism('slate', cut(w, .46, .10), -.07, .0, F)
+        prism('black', cut(w - .07, .39, .08), .0, .006, F)
+        text(word, .235, m, F @ move(0, .005, .012))
+
+
 def frame_x(X, y, z):
     """x of the frame goes north, y up, z east: for outlines that lie across the street."""
     return Matrix(((0, 0, 1, X), (1, 0, 0, y), (0, 1, 0, z), (0, 0, 0, 1)))
@@ -196,6 +247,9 @@ def watch(X, y0, z, h, s, long_):
 def capsule(x0, x1, y0, z, h, st, key, row, open_, number, ends=(None, None)):
     """One capsule of two halves. Open: the front half is off, as in a drawing of a ship."""
     pal, P = PAL[st], section(h)
+    style = SKIN.get(key, 'plate')
+    if style == 'smooth' and not CUT:      # a family paints its own house
+        pal = (TINT[int(abs(x0) * 1.7 + (3 if row == 'f' else 0)) % 6], pal[1], pal[2])
     L, xc, n = x1 - x0, (x0 + x1) / 2, len(P)
     lining = {2: 'lining2', 5: 'lining5'}.get(st, 'lining')
     for X, w in ((x0, .26), (x1 - .26, .26)):
@@ -220,7 +274,7 @@ def capsule(x0, x1, y0, z, h, st, key, row, open_, number, ends=(None, None)):
             w = (L - .6) / k - .05
             c = min(.35, q * .22, w * .2)
             r_ = R.random()
-            shell(F, cut(w, q - .07, c), .075, pal[0] if e in (3, 5, 6) and r_ < .82 else pal[1] if r_ < .9 or e not in (3, 6, 7) else pal[2], .025)
+            clad(F, w, q - .07, c, .075, pal[0] if e in (3, 5, 6) and r_ < .82 else pal[1] if r_ < .9 or e not in (3, 6, 7) else pal[2], .025, style)
     X = x0 + L * .5                        # the belly: a hatch and the pipes that go to the next house
     for y, r_, c in ((y0 + 1.5, .09, 'grey'), (y0 + 1.9, .06, 'steel'), (y0 + 4.4, .12, 'hull')):
         tube(c, (x0 - .2, y, z - .47), (x1 + .2, y, z - .47), r_, None, 8)
@@ -249,23 +303,21 @@ def capsule(x0, x1, y0, z, h, st, key, row, open_, number, ends=(None, None)):
         F1, q1 = facet(X, y0, z, P[1], P[2])
         F2, q2 = facet(X, y0, z, P[2], P[3])
         shell(F0, cut(w - .05, q0 - .04, .08), .06, 'slate', .02)
-        shell(F1, cut(w - .05, q1 - .05, .16), .075, pal[0] if (i + int(x0)) % 4 else pal[2], .025)
+        clad(F1, w - .05, q1 - .05, .16, .075, TR.CLOTHS[(i + int(abs(x0))) % 4] if key == 'school' and not CUT else pal[0] if (i + int(x0)) % 4 or style != 'plate' else pal[2], .025, style)
         if key in SHUT:
-            shell(F2, cut(w - .05, q2 - .05, .22), .10, pal[1], .03)
-            for u in (-.3, 0, .3):
-                prism('dark', cut(w * .7, .05, .01, 0, u), .10, .112, F2)
+            clad(F2, w - .05, q2 - .05, .22, .10, pal[1], .03, style)
         elif key in WIDE_EYE:
-            K.rim('slate', cut(w - .05, q2 - .03, .26), .11, -.08, .06, F2, .05, .05, .02)
-            prism('pane', cut(w - .24, q2 - .22, .17), 0, .012, F2)
+            K.rim('slate', cut(w - .05, q2 - .03, .26) if style != 'smooth' else round_(w - .05, q2 - .03, .34), .11, -.08, .06, F2, .05, .05, .02)
+            prism('pane', cut(w - .24, q2 - .22, .17) if style != 'smooth' else round_(w - .24, q2 - .22, .26), 0, .012, F2)
             if R.random() < .42:           # a blind let down as far as somebody wants
                 d = R.uniform(.25, .75)
                 c = R.choice(('sheet', 'cloth_b', 'cloth_c', 'sheet'))
                 for u in np.arange(0, d * (q2 - .3), .10):
                     prism(c, cut(w - .32, .075, .01, 0, q2 / 2 - .18 - u), -.14, -.12, F2)
         else:
-            shell(F2, cut(w - .05, q2 - .05, .22), .08, pal[0], .025)
-            K.rim('dark', cut(w * .62, .42, .12, 0, .28), .06, .03, .11, F2, .03, .03, .01)
-            prism('inside', cut(w * .56, .34, .10, 0, .28), .082, .086, F2)
+            clad(F2, w - .05, q2 - .05, .22, .08, pal[0], .025, style)
+            K.rim('dark', cut(w * .62, .42, .12, 0, .28), .07, .03, .15, F2, .03, .03, .01)
+            prism('inside', cut(w * .56, .34, .10, 0, .28), .10, .104, F2)
     # the brow over the street, its light falls on the wall and on whoever stands at the door
     prism(pal[1], [(.0, .0), (.0, .14), (-.62, .10), (-.76, .02), (-.70, -.04)], x0 + .3, x1 - .3, frame_x(0, y0 - .06, z + h - .58))
     lightbar(wall((xc, y0 - .46, z + h - .605), (0, 0, -1), (0, 1, 0)), L - 1.4, .09, 'line_w', .012)
@@ -438,6 +490,11 @@ def house(key, st, x0, x1, z, row, h, open_=True):
         stage(st)
         hang(x0, x1, y0, y1, z, h, n + 1)
         TR.furnish(key, x0 + .3, x1 - .3, y0 + .2, y0 + 5.7, z, h - .1)
+    if key in SIGN and row == 'b' and not floor_ and not CUT and st > 1:
+        stage(st)
+        blade(x1 - .5, y0 - .75, z + h - 1.05, *SIGN[key])
+        if w > 9:
+            blade(x0 + .5, y0 - .75, z + h - 1.05, *SIGN[key])
     if row in 'bf' and not floor_:         # the street of this tier
         stage(st)
         f = z if st > 1 else z + .55

@@ -161,7 +161,7 @@ def cooling():
     X, Z = im.width, im.height
     AMB, LIT, DIM = (255, 150, 50, 255), (216, 230, 232, 255), (70, 92, 102, 255)
     d.text((X * .05, Z * .08), 'СТВОЛ К-26 · 07', font=font(Z * .12), fill=LIT)
-    d.text((X * .05, Z * .26), '148°', font=font(Z * .42), fill=AMB)
+    d.text((X * .05, Z * .26), '210°', font=font(Z * .42), fill=AMB)
     d.text((X * .95, Z * .34), 'в руку через', font=font(Z * .11), fill=DIM, anchor='ra')
     d.text((X * .95, Z * .47), '9 мин', font=font(Z * .22), fill=LIT, anchor='ra')
     P_ = [(X * (.05 + .90 * i / 60), Z * (.94 - .20 * math.exp(-i / 22))) for i in range(61)]

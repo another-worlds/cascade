@@ -340,9 +340,13 @@ def mirror():
 
 
 K.SURF['grate'] = ('#3b4146', .6, .4, 0, 0)
-if VIEW in ('bubble', 'bubble_cut', 'bubble_low') and '--old' not in _arg:
+if '--old' not in _arg:
     exec(compile(open(os.path.join(ME, 'cave_bubble.py'), encoding='utf8').read(), 'cave_bubble.py', 'exec'), globals())
-eye, look, fov, ex = globals()[VIEW]() or ((14, -70, 22), (0, 0, -1.0), 30, 1.1)
+if VIEW in ('frost', 'ribs', 'sun', 'burrow', 'glass', 'comb', 'silent', 'mirror') and '--old' not in _arg:
+    exec(compile(open(os.path.join(ME, 'cave_things.py'), encoding='utf8').read(), 'cave_things.py', 'exec'), globals())
+if VIEW.startswith('short'):
+    exec(compile(open(os.path.join(ME, 'cave_short.py'), encoding='utf8').read(), 'cave_short.py', 'exec'), globals())
+eye, look, fov, ex = globals()[VIEW]() or (((14, -70, 22), (0, 0, -1.0), 30, 1.1) if VIEW == 'bubble_cut' else ((3.5, -40, 10.4), (0, 0, 1.75), 30, .7))
 K.pour()
 K.settle()
 sc = bpy.context.scene
@@ -381,6 +385,8 @@ if VIEW == 'bubble_cut':
     bpy.context.view_layer.update()
     P = {'wheel': (-4.6, -1.5, -1.0), 'mast': (0, 0, 9.0), 'leg': (-10.8, 0, 3.8), 'pad': (14.6, 0, 8.2), 'arm': (5.8, -4.9, 1.6), 'open': (6.55, -4.5, -3.2), 'tent': (6.3, 4.6, -3.6), 'sort': (2.9, -2.6, -9.9), 'up': (0, 0, 13.3), 'down': (-7.0, -1.0, -12.4), 'cable': (-9.6, 3.4, -4.4)}
     json.dump({k: [round(q, 4) for q in world_to_camera_view(sc, co, Vector(v))[:2]] for k, v in P.items()}, open(os.path.join(OUT, 'marks-bubble.json'), 'w'))
+if VIEW.startswith('short'):
+    cam.type, cam.ortho_scale = 'ORTHO', 18.6
 sc.render.filepath = os.path.join(OUT, 'caves-%s.jpg' % VIEW)
 bpy.ops.render.render(write_still=True)
 print('SHOT', sc.render.filepath, sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'))

@@ -64,17 +64,17 @@ def bubble():
     V8 = lambda q, o=.5: [(q * math.cos((i + o) * math.tau / 8), q * math.sin((i + o) * math.tau / 8)) for i in range(8)]
     ZA, ZB = -4.6, -11.0                   # the wheel's deck, the deck where one sorts
     # the mast, its lift, the light in its corners
-    for px, py in V8(1.15):
+    for px, py in V8(1.90):                # wide enough for a cassette to go in sideways: 1.25 metres between two posts
         a = math.atan2(py, px)
         prism('slate', [(-.10, -.09), (.12, -.09), (.12, .09), (-.10, .09)], -13.3, 13.2, move(px, py) @ spin(a))
         slab('line', .12, .135, -.02, .02, -12.5, 12.5, move(px, py) @ spin(a), .002)
     for z in np.arange(-12.5, 13, 2.4):
-        K.rim('grey', V8(1.42), .32, z, z + .30, E4, .05, .05, .04)
-    prism('ochre', V8(.95), 3.4, 3.6, E4)
-    prism('ochre', V8(.95), 5.7, 5.9, E4)
-    cassette(move(0, 0, 3.6) @ Matrix.Scale(.8, 4))
+        K.rim('grey', V8(2.17), .32, z, z + .30, E4, .05, .05, .04)
+    prism('ochre', V8(1.62), 3.4, 3.6, E4)
+    prism('ochre', V8(1.62), 5.7, 5.9, E4)
+    cassette(move(0, 0, 3.6) @ spin(.3))
     for a, word, way_up in ((-1.05, 'ИНЕЙ', True), (-2.2, 'СОТЫ', False), (.4, 'ИНЕЙ', True)):       # where the lift goes: a plate on the mast at the height of the eyes
-        F = wall((1.62 * math.cos(a), 1.62 * math.sin(a), ZA + 2.75), (math.cos(a), math.sin(a), 0))
+        F = wall((2.36 * math.cos(a), 2.36 * math.sin(a), ZA + 2.75), (math.cos(a), math.sin(a), 0))
         prism('slate', cut(1.5, 1.05, .2), -.12, .04, F)
         prism('black', cut(1.38, .93, .17), .04, .05, F)
         text('ИНЕЙ', .20, 'name', F @ move(-.20, .22, .055))
@@ -107,7 +107,7 @@ def bubble():
         m = (i + 1) * math.tau / 8
         lightbar(wall((9.24 * math.cos(m), 9.24 * math.sin(m), ZA - .2), (math.cos(m), math.sin(m), 0)), 6.2, .08, 'line', .02)
         for t in (i * math.tau / 8 + math.pi / 8,):
-            leg([Vector((1.3 * math.cos(t), 1.3 * math.sin(t), ZA - 1.4)), Vector((6.3 * math.cos(t), 6.3 * math.sin(t), ZA - .3))], .34, .40)
+            leg([Vector((2.05 * math.cos(t), 2.05 * math.sin(t), ZA - 1.4)), Vector((6.3 * math.cos(t), 6.3 * math.sin(t), ZA - .3))], .34, .40)
     for z in (ZA + 5.2, ZA + 2.1):
         K.rim('slate', [(4.9 * math.cos(i * math.tau / 24), 4.9 * math.sin(i * math.tau / 24)) for i in range(24)], .34, z, z + .30, E4, .1, .1, .06)
         K.rim('ochre', [(4.98 * math.cos(i * math.tau / 24), 4.98 * math.sin(i * math.tau / 24)) for i in range(24)], .08, z + .06, z + .22, E4, .02, .02, .01)
@@ -127,7 +127,7 @@ def bubble():
             text(str(11 + (i * 37 + row * 53) % 88), .11, 'black', tag @ move(0, 0, .006))
             cassette(F, True, True, ('white', 'white', 'army', 'white', 'grey')[(i * 3 + row) % 5])
     # the arm that takes a cassette out of the wheel
-    A = [Vector((1.4, -1.0, ZA + 7.4)), Vector((3.6, -3.4, ZA + 8.0)), Vector((5.6, -4.9, ZA + 7.0)), Vector((5.9, -4.9, ZA + 5.4))]
+    A = [Vector((1.8, -1.35, ZA + 7.4)), Vector((3.7, -3.4, ZA + 8.0)), Vector((5.6, -4.9, ZA + 7.0)), Vector((5.9, -4.9, ZA + 5.4))]
     for p, q in zip(A, A[1:]):
         leg([p, q], .36, .42, 'white')
         prism('ochre', cut(.6, .6, .16), -.28, .28, Matrix.Translation(q) @ spin(math.pi / 2, 'X'))
@@ -197,7 +197,7 @@ def work(ZB=-11.0):
     """What tells the way of the thing on the lower deck: raw rock on the sled by the gate, the table, a cassette half full, the lift that waits, the board on the mast."""
     # the board on the mast, turned to the table
     a = -.55
-    F = wall((1.75 * math.cos(a), 1.75 * math.sin(a), ZB + 2.75), (math.cos(a), math.sin(a), .08))
+    F = wall((2.42 * math.cos(a), 2.42 * math.sin(a), ZB + 2.75), (math.cos(a), math.sin(a), .08))
     prism('slate', cut(2.5, 1.45, .28), -.16, .05, F)
     prism('black', cut(2.34, 1.29, .24), .05, .06, F)
     text('КРИСТАЛЛЫ', .24, 'name', F @ move(0, .42, .065))
@@ -208,7 +208,7 @@ def work(ZB=-11.0):
     text('СОТЫ', .17, 'name', F @ move(.42, -.42, .065))
     prism('amber', [(-.09, .07), (0, -.09), (.09, .07)], .06, .065, F @ move(.86, -.42, 0))
     # the lift stands at the deck with a cassette on it
-    V = [(1.02 * math.cos((i + .5) * math.tau / 8), 1.02 * math.sin((i + .5) * math.tau / 8)) for i in range(8)]
+    V = [(1.62 * math.cos((i + .5) * math.tau / 8), 1.62 * math.sin((i + .5) * math.tau / 8)) for i in range(8)]
     prism('ochre', V, ZB + .02, ZB + .16, E4)
     cassette(move(0, 0, ZB + .16) @ spin(.3), True, True, 'white')
     # a cassette by the table, half full, its lid against it
@@ -234,8 +234,8 @@ def work(ZB=-11.0):
     for i, (x, m) in enumerate(((.35, 'ochre'), (.52, 'steel'), (.66, 'red_paint'))):
         prism(m, cut(.06, .38, .01, x, -.32), .92, .96, T_)
     for q in range(3):                     # pipes of the lift go down one corner of the mast
-        tube(('hv', 'water', 'steel')[q], (1.45, .55 + q * .12, ZB), (1.45, .55 + q * .12, 13), .05, None, 8)
-    suit(move(-2.2, -3.1, ZB) @ spin(-1.9), men.at_bench, 60, accent=('ochre', 'slate'))
+        tube(('hv', 'water', 'steel')[q], (2.28, .55 + q * .12, ZB), (2.28, .55 + q * .12, 13), .05, None, 8)
+    suit(move(-2.2, -3.1, ZB) @ spin(-1.9), men.at_bench, 60)
     LAMP('AREA', beam((-3.4, -3.4, ZB + 3.6), (0, -.1, -1)), 150, (1, .82, .60), size=.8)
     LAMP('AREA', beam((3.9, -1.0, ZB + 3.8), (0, 0, -1)), 110, (1, .88, .72), size=.8)
 

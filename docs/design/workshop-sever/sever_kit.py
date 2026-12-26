@@ -17,7 +17,7 @@ EYE = VIEW == 'eye'
 
 
 def press(F, w, d, h, hot=3):
-    """A claw press: the blow comes from a ram that hangs between coils and never touches the ribs."""
+    """A claw press without a hammer: two crowns of coils, the hot thing floats between them, and the field shuts on it like a fist."""
     P = lambda a, r, z: F @ Vector((r * math.cos(a), .3 + r * .92 * math.sin(a), z))
     prism('slate', cut(w, d, .9), 0, .45, F)
     prism('dark', cut(w - .5, d - .5, .8), .45, .62, F)
@@ -43,11 +43,19 @@ def press(F, w, d, h, hot=3):
     for i in range(6):                     # the coils, the ram in them
         z = 3.55 + i * (h - 5.8) / 5
         K.rim('coil' if i % 2 == 0 else 'slate', V8(1.06), .34, z, z + (h - 5.8) / 5 * .72, c, .1, .1, .05)
-    prism('bright', V8(.55), 2.95, h - 1.6, c)
-    prism('slate', V8(.95), 2.62, 3.10, c)
-    tube('steel', (0, .3, 2.42), (0, .3, 2.64), .50, F, 48)
-    tube('steel', (0, -.0, 1.16), (0, -.0, 1.34), .62, F, 48)
-    hub(F @ move(0, .0, 1.46), hot)
+    prism('slate', V8(.62), 2.95, h - 1.6, c)
+    for i in range(8):                     # the upper crown: eight noses of coils that lean to the thing, the lower one is its mirror
+        a = (i + .5) * math.tau / 8
+        q = lambda r, z: F @ Vector((r * math.cos(a), r * math.sin(a), z))
+        for r0, z0, r1, z1 in ((1.45, 3.35, .58, 2.12), (1.60, .95, .62, 1.12)):
+            leg([q(r0, z0), q((r0 + r1) / 2 + .12, (z0 + z1) / 2 + (.10 if z0 > 2 else -.05)), q(r1, z1)], .34, .34, 'slate')
+            leg([q(r1 + .20, z1 + (.20 if z0 > 2 else -.04)), q(r1 + .02, z1)], .40, .40, 'coil')
+            dd = (q(0, 1.62) - q(r1, z1)).normalized()
+            lightbar(wall(q(r1 - .03, z1), dd), .20, .07, 'field', .015)
+    for r_, z in ((.60, 1.30), (.66, 1.62), (.60, 1.94)):          # the field itself, seen in the thin smoke of the scale
+        K.rim('field', V8(r_), .012, z, z + .012, F, .02, .02, .002)
+    hub(F @ move(0, .0, 1.56) @ spin(.12, 'X'), hot)
+    LAMP('POINT', F @ move(0, 0, 2.05), 40 if not EYE else 150, (.55, .80, 1), size=.2)
     for s in (-1, 1):                      # both hands on the posts, then no hand is under the ram
         G_ = F @ move(s * .56, -d / 2 - .22, 0)
         prism('slate', cut(.24, .30, .06), 0, .94, G_)

@@ -30,7 +30,8 @@ Both trains are shown in the new quality ([form.md](../form.md#качество-
 | [town-cut.jpg](town-cut.jpg), [town-grow.jpg](town-grow.jpg) | the cave of the town cut open and coloured by its five stages; the same stage by stage |
 | [town-cast.jpg](town-cast.jpg) | everything that is empty under the ground as one solid: the town, the shaft and nine caves |
 | [bubble-cut.jpg](bubble-cut.jpg), [bubble.jpg](bubble.jpg), [bubble-deck.jpg](bubble-deck.jpg) | the cave «Пузырь» cut open, its lower deck, its wheel: [cave_bubble.py](../cave_bubble.py) |
-| [town-caves.jpg](town-caves.jpg) | the nine caves, one picture of each, by [caves.py](../caves.py) |
+| [town-caves.jpg](town-caves.jpg) | the nine caves, in each the thing people have put there, by [caves.py](../caves.py) and [cave_things.py](../cave_things.py) |
+| [short-lived.jpg](short-lived.jpg) | a working that opens and falls in by itself, five steps of one cut, by [cave_short.py](../cave_short.py) |
 | [town-people.jpg](town-people.jpg) | twenty people of the town, who owes whom, by [town_people.py](../town_people.py) |
 | [town-air.jpg](town-air.jpg) | what runs in the town: ore, air, water, food, warmth |
 | [rudny-meso.jpg](rudny-meso.jpg) | the mine «Рудный-7» from the foot of the crater's wall: the docks, the ore face, the headframe, by [rudny.py](../rudny.py) |
