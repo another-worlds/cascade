@@ -3,7 +3,7 @@
 Status: draft by Claude, 2026-12-26, for Alex. On 24 December he asked to draw the hub with everything that goes in and out of it and to
 understand what can be managed there; on 26 December he gave tactical and strategic schemes to this work. The numbers are counted on a copy
 of the core of the game (`d36fed84`), the rest is our proposal. Nothing in the game changes from this page.
-On 26 December Alex took the essence of the sheet; **the look of the hall is to be remade**, do not build by the picture. Metres are in [plan.md](plan.md).
+On 26 December Alex took the essence of the sheet; **the look of the hall is remade in [look.md](look.md)**, do not build by the picture below. Metres are in [plan.md](plan.md).
 
 ---
 
