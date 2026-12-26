@@ -135,22 +135,22 @@
 <text x="856.8" y="634.6" font-size="12" fill="#1b2733" text-anchor="middle">Рудная → «Горн»</text>
 <path d="M780.9 766.9L763.7 678.7L729.4 585.6L606.9 585.6L435.4 585.6L408.9 497.4L406.0 360.2" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M780.9 766.9L763.7 678.7L729.4 585.6L606.9 585.6L435.4 585.6L408.9 497.4L406.0 360.2" fill="none" stroke="#b4561f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#digger)"/>
-<circle cx="746.6" cy="632.2" r="11" fill="#b4561f"/>
-<text x="746.6" y="637.2" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">А</text>
 <path d="M680.4 722.8L641.2 654.2L626.5 588.1L513.8 588.1L420.7 585.6L391.3 477.8L403.1 360.2" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M680.4 722.8L641.2 654.2L626.5 588.1L513.8 588.1L420.7 585.6L391.3 477.8L403.1 360.2" fill="none" stroke="#2f7fb8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#loader)"/>
-<circle cx="633.9" cy="621.1" r="11" fill="#2f7fb8"/>
-<text x="633.9" y="626.1" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
 <path d="M508.9 193.6L479.5 213.2L479.5 267.1L464.8 355.3L410.9 370.0L408.0 360.2" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M508.9 193.6L479.5 213.2L479.5 267.1L464.8 355.3L410.9 370.0L408.0 360.2" fill="none" stroke="#7a4f9a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#hoist)"/>
-<circle cx="472.2" cy="311.2" r="11" fill="#7a4f9a"/>
-<text x="472.2" y="316.2" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
 <path d="M322.7 497.4L347.2 448.4L386.4 409.2L402.1 360.2" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M322.7 497.4L347.2 448.4L386.4 409.2L402.1 360.2" fill="none" stroke="#4b8b3b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#fitter)"/>
-<circle cx="366.8" cy="428.8" r="11" fill="#4b8b3b"/>
-<text x="366.8" y="433.8" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Г</text>
 <path d="M406.0 566.0L406.0 448.4L371.7 399.4L320.7 389.6" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M406.0 566.0L406.0 448.4L371.7 399.4L320.7 389.6" fill="none" stroke="#5b6b7a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#guard)"/>
+<circle cx="746.6" cy="632.2" r="11" fill="#b4561f"/>
+<text x="746.6" y="637.2" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">А</text>
+<circle cx="633.9" cy="621.1" r="11" fill="#2f7fb8"/>
+<text x="633.9" y="626.1" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
+<circle cx="472.2" cy="311.2" r="11" fill="#7a4f9a"/>
+<text x="472.2" y="316.2" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
+<circle cx="366.8" cy="428.8" r="11" fill="#4b8b3b"/>
+<text x="366.8" y="433.8" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Г</text>
 <circle cx="388.9" cy="423.9" r="11" fill="#5b6b7a"/>
 <text x="388.9" y="428.9" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Д</text>
 <rect x="826.2" y="531.5" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>

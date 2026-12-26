@@ -316,10 +316,10 @@
 <text x="1086.0" y="279.0" font-size="13" fill="#1b2733">вывоз: детали и батареи</text>
 <text x="1086.0" y="295.0" font-size="13" fill="#1b2733">1 033</text>
 <rect x="1082.0" y="388.0" width="178.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
-<text x="1088.0" y="405.0" font-size="13" fill="#b5362b">закрыт «Каскад»:</text>
-<text x="1088.0" y="421.0" font-size="13" fill="#b5362b">ничего: «Раскол» кормит</text>
-<text x="1088.0" y="437.0" font-size="13" fill="#b5362b">город один, занят на</text>
-<text x="1088.0" y="453.0" font-size="13" fill="#b5362b">67 %</text>
+<text x="1088.0" y="405.0" font-size="13" fill="#b5362b">закрыт «Каскад». Ничего</text>
+<text x="1088.0" y="421.0" font-size="13" fill="#b5362b">не кончится: «Раскол»</text>
+<text x="1088.0" y="437.0" font-size="13" fill="#b5362b">кормит город один,</text>
+<text x="1088.0" y="453.0" font-size="13" fill="#b5362b">занят на 67 %</text>
 <rect x="1274.0" y="100.0" width="190.0" height="372.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
 <circle cx="1292.0" cy="120.0" r="11" fill="#1b2733"/>
 <text x="1292.0" y="125.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">4</text>
@@ -395,9 +395,9 @@
 <text x="690.0" y="682.0" font-size="13" fill="#5b6b7a">ток 121 МВт</text>
 <rect x="686.0" y="776.0" width="178.0" height="76.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
 <text x="692.0" y="793.0" font-size="13" fill="#b5362b">погасла одна станция</text>
-<text x="692.0" y="809.0" font-size="13" fill="#b5362b">тока из трёх: ничего:</text>
-<text x="692.0" y="825.0" font-size="13" fill="#b5362b">две держат всё, заняты</text>
-<text x="692.0" y="841.0" font-size="13" fill="#b5362b">на 79 %</text>
+<text x="692.0" y="809.0" font-size="13" fill="#b5362b">тока из трёх. Ничего не</text>
+<text x="692.0" y="825.0" font-size="13" fill="#b5362b">кончится: две держат</text>
+<text x="692.0" y="841.0" font-size="13" fill="#b5362b">всё, заняты на 79 %</text>
 <rect x="878.0" y="488.0" width="190.0" height="372.0" fill="#fff" stroke="#1b2733" stroke-width="1.4" rx="8"/>
 <circle cx="896.0" cy="508.0" r="11" fill="#1b2733"/>
 <text x="896.0" y="513.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">8</text>

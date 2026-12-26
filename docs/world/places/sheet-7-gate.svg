@@ -293,9 +293,9 @@
 <text x="1697.0" y="578.0" font-size="13" fill="#1b2733">еда 7,0</text>
 <text x="1697.0" y="599.0" font-size="13" fill="#5b6b7a">ток 8 МВт</text>
 <rect x="1693.0" y="782.0" width="164.0" height="60.0" fill="#fbe3dc" stroke="none" stroke-width="1" rx="6"/>
-<text x="1699.0" y="799.0" font-size="13" fill="#b5362b">отказало одно плечо:</text>
-<text x="1699.0" y="815.0" font-size="13" fill="#b5362b">ничего: второе держит</text>
-<text x="1699.0" y="831.0" font-size="13" fill="#b5362b">всё</text>
+<text x="1699.0" y="799.0" font-size="13" fill="#b5362b">отказало одно плечо.</text>
+<text x="1699.0" y="815.0" font-size="13" fill="#b5362b">Ничего не кончится:</text>
+<text x="1699.0" y="831.0" font-size="13" fill="#b5362b">второе держит всё</text>
 <rect x="40.0" y="870.0" width="1820.0" height="120.0" fill="#fdf8ea" stroke="#b98a1a" stroke-width="1.6" rx="10"/>
 <text x="62.0" y="902.0" font-size="19" fill="#1b2733" font-weight="700">Что видно</text>
 <text x="62.0" y="930.0" font-size="15" fill="#1b2733">Живут в носовой трети: 98,6 % людей на шестнадцати километрах. Дальше к корме идёт работа без домов.</text>

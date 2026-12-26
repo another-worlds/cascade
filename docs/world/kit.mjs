@@ -20,7 +20,7 @@ export class Sheet {
   line(p, o) { this.path(p.map(q => [this.X(q[0]), this.Z(q[1])]), o); }
   lane(p, w = 24) { this.line(p, { c: C.road, w }); this.line(p, { c: C.dash, w: 2, d: '10 6', m: 'road' }); }
   /** The ways of the people: {key: [who, name, colour, points, words]} with letters. */
-  walks(P) { Object.entries(P).forEach(([k, p], i) => { this.line(p[3], { c: '#fff', w: 6, o: 0.8 }); this.line(p[3], { c: p[2], w: 3, m: k }); const j = Math.min(p[5] ?? 2, p[3].length - 1), q = p[3][j], r = p[3][j - 1]; this.badge(this.X((q[0] + r[0]) / 2), this.Z((q[1] + r[1]) / 2), 'АБВГДЕЖЗ'[i], p[2]); }); }
+  walks(P) { const on = []; Object.entries(P).forEach(([k, p], i) => { this.line(p[3], { c: '#fff', w: 6, o: 0.8 }); this.line(p[3], { c: p[2], w: 3, m: k }); const j = Math.min(p[5] ?? 2, p[3].length - 1), q = p[3][j], r = p[3][j - 1]; on.push([this.X((q[0] + r[0]) / 2), this.Z((q[1] + r[1]) / 2), 'АБВГДЕЖЗ'[i], p[2]]); }); for (const b of on) this.badge(...b); /* the letters lie over all the lines */ }
   badge(x, y, s, c) { this.out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="${c}"/>`); this.text(x, y + 5, s, { s: 14, a: 'middle', b: 1, c: '#fff' }); }
   tag(x, y, s) { this.raw(x - 11, y - 10, 22, 20, { f: '#fff6da', l: C.hatch, w: 1.8, r: 4 }); this.text(x, y + 5, s, { s: 13, a: 'middle', b: 1 }); }
   marks(M) { for (const m of M) this.tag(this.X(m[1]), this.Z(m[2]), m[0]); }

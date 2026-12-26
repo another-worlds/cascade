@@ -205,30 +205,30 @@
 <path d="M1110.0 310.0L1140.0 300.0L1180.0 297.0L1220.0 300.0L1250.0 310.0" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 7"/>
 <path d="M550.0 540.0L542.5 485.0L542.5 307.5L560.0 250.0L477.5 307.5L477.5 380.0L477.5 307.5L607.5 307.5L607.5 410.0L607.5 485.0L550.0 540.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M550.0 540.0L542.5 485.0L542.5 307.5L560.0 250.0L477.5 307.5L477.5 380.0L477.5 307.5L607.5 307.5L607.5 410.0L607.5 485.0L550.0 540.0" fill="none" stroke="#4b8b3b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#worker)"/>
-<circle cx="477.5" cy="343.8" r="11" fill="#4b8b3b"/>
-<text x="477.5" y="348.8" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">А</text>
 <path d="M412.5 410.0L412.5 485.0L477.5 485.0L477.5 410.0L477.5 485.0L335.0 510.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M412.5 410.0L412.5 485.0L477.5 485.0L477.5 410.0L477.5 485.0L335.0 510.0" fill="none" stroke="#c0793a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#cook)"/>
-<circle cx="477.5" cy="447.5" r="11" fill="#c0793a"/>
-<text x="477.5" y="452.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
 <path d="M412.5 380.0L412.5 475.0L672.5 475.0L672.5 380.0L672.5 307.5L737.5 307.5L795.0 307.5L795.0 352.5" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M412.5 380.0L412.5 475.0L672.5 475.0L672.5 380.0L672.5 307.5L737.5 307.5L795.0 307.5L795.0 352.5" fill="none" stroke="#7a4f9a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#cutter)"/>
-<circle cx="705.0" cy="307.5" r="11" fill="#7a4f9a"/>
-<text x="705.0" y="312.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
 <path d="M980.0 210.0L980.0 305.0L815.0 305.0L815.0 338.0L815.0 309.0L607.5 309.0L607.5 370.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M980.0 210.0L980.0 305.0L815.0 305.0L815.0 338.0L815.0 309.0L607.5 309.0L607.5 370.0" fill="none" stroke="#2f7fb8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coaster)"/>
-<circle cx="980.0" cy="257.5" r="11" fill="#2f7fb8"/>
-<text x="980.0" y="262.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Г</text>
 <path d="M1180.0 210.0L1180.0 305.0L855.0 305.0L836.0 352.5" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M1180.0 210.0L1180.0 305.0L855.0 305.0L836.0 352.5" fill="none" stroke="#b5362b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#loader)"/>
-<circle cx="1180.0" cy="257.5" r="11" fill="#b5362b"/>
-<text x="1180.0" y="262.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Д</text>
 <path d="M120.0 320.0L120.0 287.5L680.0 287.5L1265.0 287.5" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M120.0 320.0L120.0 287.5L680.0 287.5L1265.0 287.5" fill="none" stroke="#5b6b7a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#keeper)"/>
-<circle cx="400.0" cy="287.5" r="11" fill="#5b6b7a"/>
-<text x="400.0" y="292.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Е</text>
 <path d="M528.0 460.0L542.5 460.0L542.5 485.0L672.5 485.0L672.5 385.0" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity="0.8"/>
 <path d="M528.0 460.0L542.5 460.0L542.5 485.0L672.5 485.0L672.5 385.0" fill="none" stroke="#1b7f79" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#doctor)"/>
+<circle cx="477.5" cy="343.8" r="11" fill="#4b8b3b"/>
+<text x="477.5" y="348.8" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">А</text>
+<circle cx="477.5" cy="447.5" r="11" fill="#c0793a"/>
+<text x="477.5" y="452.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Б</text>
+<circle cx="705.0" cy="307.5" r="11" fill="#7a4f9a"/>
+<text x="705.0" y="312.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">В</text>
+<circle cx="980.0" cy="257.5" r="11" fill="#2f7fb8"/>
+<text x="980.0" y="262.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Г</text>
+<circle cx="1180.0" cy="257.5" r="11" fill="#b5362b"/>
+<text x="1180.0" y="262.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Д</text>
+<circle cx="400.0" cy="287.5" r="11" fill="#5b6b7a"/>
+<text x="400.0" y="292.5" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Е</text>
 <circle cx="535.3" cy="460.0" r="11" fill="#1b7f79"/>
 <text x="535.3" y="465.0" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">Ж</text>
 <rect x="169.0" y="157.5" width="22.0" height="20.0" fill="#fff6da" stroke="#b98a1a" stroke-width="1.8" rx="4"/>
@@ -272,12 +272,12 @@
 <text x="270.0" y="560.0" font-size="13" fill="#1b2733">скважина</text>
 <text x="637.5" y="560.0" font-size="13" fill="#1b2733">стоянка вахтовых машин, 46</text>
 <text x="580.0" y="635.0" font-size="13" fill="#1b2733">дорога на поля, за край карты</text>
-<text x="842.5" y="340.0" font-size="13" fill="#b5362b">весы и склад</text>
+<text x="875.0" y="340.0" font-size="13" fill="#b5362b">весы и склад</text>
 <text x="905.0" y="570.0" font-size="13" fill="#1b2733">яма для мусора</text>
-<text x="960.0" y="530.0" font-size="13" fill="#1b2733">кладбище: пять фидеров лежат</text>
+<text x="1120.0" y="565.0" font-size="13" fill="#1b2733">кладбище: пять фидеров лежат</text>
 <text x="945.0" y="245.0" font-size="13" fill="#1b2733">каботажник</text>
 <text x="1135.0" y="245.0" font-size="13" fill="#b5362b">тихая лодка</text>
-<text x="482.5" y="267.5" font-size="13" fill="#1b2733">вечером здесь торг на колёсах</text>
+<text x="572.5" y="267.5" font-size="13" fill="#1b2733">вечером здесь торг на колёсах</text>
 <text x="1155.0" y="115.0" font-size="13" fill="#5b6b7a">море и город, 900 км</text>
 <path d="M1030.0 615.0L1230.0 615.0" fill="none" stroke="#1b2733" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="1130.0" y="607.5" font-size="13" fill="#1b2733" text-anchor="middle">400 м</text>
