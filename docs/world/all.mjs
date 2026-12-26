@@ -1,6 +1,6 @@
 // Rebuild the whole model. Steps that do not need each other run side by side, on half of the cores. Run from anywhere: node docs/world/all.mjs
 // node docs/world/all.mjs after LOG   goes on from the place where the run with this log has stopped
-// node docs/world/all.mjs quick   leaves out seven long measurements and keeps their last numbers: about a minute
+// node docs/world/all.mjs quick   leaves out the long measurements and keeps their last numbers: about four minutes
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

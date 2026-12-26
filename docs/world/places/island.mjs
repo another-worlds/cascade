@@ -27,7 +27,7 @@ export const withIsland = Base => class extends Base {
   foma(day) {
     const p = this.men.foma, s = this.P.arch, left = s.stock.parts / s.needs.parts; if (this.off === 'foma') return;
     const set = k => { s.uses.parts = p.norm * k; for (const l of s.lines) l.hazard = k < 1 ? this.K.thin_hazard : 1; };
-    if (!p.thin && left < this.K.thin_days) { p.norm = s.uses.parts; set(this.K.thin_k); p.thin = this.tell('foma', `режет выдачу деталей вдвое: на складе ${n(left, 1)} сут. В журнале пишет «плановое обслуживание перенесено»`, this.open.get('low:arch:parts') || this.hit); }
+    if (!p.thin && left < this.K.thin_days) { p.norm = s.uses.parts; set(this.K.thin_k); p.thin = this.tell('foma', `режет выдачу деталей вдвое: на складе ${n(left, 1)} сут. В журнале пишет «плановое обслуживание перенесено»`, this.open.get('low:arch:parts') || this.open.get('closed:arch') || (x => x && this.t - x.t < 240 ? x.id : null)(this.ended.get('closed:arch'))); }
     else if (p.thin && left > this.K.thin_days * 1.5) { set(1); this.tell('foma', `снова выдаёт по норме: на складе ${n(left, 1)} сут`, p.thin); p.thin = null; }
   }
   paul(day) {

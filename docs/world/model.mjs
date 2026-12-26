@@ -90,6 +90,7 @@ export class World {
 
   // ----- the journal -----
   say(kind, at, text, { cause = null, key = null, people = 0, good = null, data = {} } = {}) {
+    text = text.replace(/(\d)\.(\d)/g, '$1,$2');
     const e = { id: this.events.length + 1, t: +this.t.toFixed(2), kind, at, text, cause, people, good, ...data };
     this.events.push(e); if (key) this.open.set(key, e.id); return e.id;
   }
@@ -312,7 +313,7 @@ export class World {
     if (this.r() >= lane.danger * this.hunger() * greed * (v.tip > this.t ? 8 : 1)) return; /* v.tip: somebody told the gang when it goes, outpost.mjs */ const i = c.items.reduce((a, b) => a.kg > b.kg ? a : b), kg = Math.round(i.kg * R.raid_part), to = this.P[c.to];
     i.kg -= kg; c.kg -= kg; to.coming[i.g] -= kg; this.loot[i.g] += kg; this.robbed = (this.robbed || 0) + kg; v.left += R.raid_h * (lane.road ? 0.2 : 1);
     const key = `raid:${c.to}:${i.g}`;
-    const id = this.say('налёт', c.to, `${this.P[c.from].short} — ${to.short}: у «${v.name}» отняли ${(kg / T).toFixed(1)} т, ${this.goods[i.g].name}`, { good: i.g, people: to.people, key: kg > (to.needs[i.g] + (to.through?.[i.g] || 0) * T || to.cap[i.g] * 0.4) * 0.05 ? key : null, data: { ship: v.id } });
+    const id = this.say('налёт', c.to, `${this.P[c.from].short} — ${to.short}: ограбили «${v.name}», отняли ${(kg / T).toFixed(1)} т, ${this.goods[i.g].name}`, { good: i.g, people: to.people, key: kg > (to.needs[i.g] + (to.through?.[i.g] || 0) * T || to.cap[i.g] * 0.4) * 0.05 ? key : null, data: { ship: v.id } });
     if (lane.road) (this.robs ??= []).push({ day: this.t / 24, id }); this.raids = (this.raids || 0) + 1; (this.fresh ??= []).push({ t: this.t, key });
   }
   /** Each free ship takes the haul that pays best for its hour; what people drink and eat goes first. */
