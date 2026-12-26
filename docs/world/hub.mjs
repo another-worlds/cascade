@@ -3,17 +3,17 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { World, read, plain } from './model.mjs';
 import { pool } from './jobs.mjs';
-const T = 1000, DAYS = 40, WORLDS = 8, SHUT = 1;
-const CRATE = 1.2, GAME = { ore_fe: 24, ore_ti: 18, ore_cu: 18, ore_li: 16, water: 40, food: 40, metal: 30, alloy: 18, parts: 30, cells: 20, modules: 16, ammo: 16, meds: 14 }; // crates, mvp-region.json of 1bee56ff; a crate of water is 0.8 t
-const STORE = [['склада нет: так в модели', 0], ['запасы как в игре', 'game'], ['полсуток всего груза дорог', 0.5]];
-// The threshold, written before the run: the centre is worth a place in the model if with the mine shut for a day «Горн» stands without titanium ore a third less, in 6 worlds of 8, and the Moon does not send less metal in an ordinary life.
+const T = 1000, DAYS = 40, WORLDS = 16, SHUT = 1;
+const KG = { ore_fe: 1200, ore_ti: 1100, ore_cu: 1100, ore_li: 600, water: 800, food: 250, metal: 1000, alloy: 800, parts: 300, cells: 400, modules: 200, ammo: 250, meds: 100 }, GAME = { ore_fe: 24, ore_ti: 18, ore_cu: 18, ore_li: 16, water: 40, food: 40, metal: 30, alloy: 18, parts: 30, cells: 20, modules: 16, ammo: 16, meds: 14 }; // crates and kilograms of a crate (unit_kg), mvp-region.json of 1bee56ff
+const STORE = [['склада нет: так в модели', 0], ['запасы как в игре', 'game'], ['на полсуток нужд Луны', 0.5]];
+// The threshold, written before the run: the centre is worth a place in the model if with the mine shut for a day «Горн» stands without titanium ore a third less, in 12 worlds of 16 (the first run had 8 worlds and asked 6 of them), and the Moon does not send less metal in an ordinary life.
 class Hub extends World {
   constructor(raw, o, store) {
     const d = raw.places.find(p => p.id === 'pereval'), W0 = plain(raw);
     super(raw, o); this.dry = {}; this.steps = 0;
     if (store) {
-      const p = this.P.pereval, road = Object.values(this.P).filter(x => !x.outside && x.body === 'moon' && x.id !== 'pereval'); p.hub = Object.keys(GAME); p.through = {};
-      for (const g of p.hub) { const day = road.reduce((a, x) => a + x.needs[g], 0); p.through[g] = day / T; const cap = store === 'game' ? GAME[g] * (g === 'water' ? 0.8 : CRATE) * T : day * store; p.cap[g] = Math.max(p.cap[g], Math.round(cap)); }
+      const p = this.P.pereval, road = Object.values(this.P).filter(x => !x.outside && x.body === 'moon' && x.id !== 'pereval'); p.hub = Object.keys(GAME); p.through = {}; p.strict = true; /* without it trucks stand at a full store with ore that does not fit: this spoiled the first run */
+      for (const g of p.hub) { const day = road.reduce((a, x) => a + x.needs[g], 0); p.through[g] = day / T; const cap = store === 'game' ? GAME[g] * KG[g] : day * store; p.cap[g] = Math.max(p.cap[g], Math.round(cap)); }
       for (const f of this.d.fleets) f.menu = null; this.ways = null;
     }
   }
@@ -32,14 +32,14 @@ else {
   const part = (s, i) => r.slice((s * STORE.length + i) * WORLDS, (s * STORE.length + i + 1) * WORLDS), mean = (a, f) => a.reduce((x, y) => x + f(y), 0) / a.length, n = (x, d = 0) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   const ways = (s, i, f) => { const a = part(s, i), b = part(s, 0); return [a.filter((x, j) => f(x) > f(b[j]) + 1e-9).length, a.filter((x, j) => f(x) < f(b[j]) - 1e-9).length]; }, cell = (s, i, f, d = 0) => { const v = n(mean(part(s, i), f), d); if (!i) return v; const [u, k] = ways(s, i, f); return u + k ? `${v} (${u}, ${k})` : v; }, pc = (s, i, f) => Math.round((mean(part(s, i), f) / mean(part(s, 0), f) - 1) * 100), sg = x => (x < 0 ? '−' : '+') + Math.abs(x);
   const dry = g => x => x.dry[g] || 0, ROW = s => STORE.map(([t], i) => `| ${t} | ${cell(s, i, x => x.trips)} | ${cell(s, i, x => x.tkm)} | ${cell(s, i, x => x.metal)} | ${cell(s, i, x => x.alloy)} | ${cell(s, i, dry('gorn.ore_fe'), 0)} | ${cell(s, i, dry('gorn.ore_ti'), 0)} | ${cell(s, i, dry('farm.water'), 0)} |`).join('\n'), H = '| Склад на «Перевале» | Рейсов «Волов» в сутки | Работы, т·км в сутки | Металла на «Ворота», т | Сплава, т | «Горн» без железной руды, ч из 960 | Без титановой, ч | «Оранжереи» без воды, ч |\n| --- | --- | --- | --- | --- | --- | --- | --- |';
-  const third = i => mean(part(1, i), dry('gorn.ore_ti')) < mean(part(1, 0), dry('gorn.ore_ti')) * 2 / 3 && ways(1, i, dry('gorn.ore_ti'))[1] >= 6 && mean(part(0, i), x => x.metal) >= mean(part(0, 0), x => x.metal) * 0.99, G = JSON.parse(fs.readFileSync(new URL('hub-game.json', import.meta.url), 'utf8')), past = Math.round(mean(part(0, 0), x => x.past) / mean(part(0, 0), x => x.road) * 100), both = [...part(0, 0), ...part(1, 0)], bothH = [...part(0, 1), ...part(1, 1)], fall = Math.round((1 - mean(bothH, x => x.metal) / mean(both, x => x.metal)) * 100), falls = bothH.filter((x, j) => x.metal < both[j].metal).length;
+  const third = i => mean(part(1, i), dry('gorn.ore_ti')) < mean(part(1, 0), dry('gorn.ore_ti')) * 2 / 3 && ways(1, i, dry('gorn.ore_ti'))[1] >= 12 && mean(part(0, i), x => x.metal) >= mean(part(0, 0), x => x.metal) * 0.99, G = JSON.parse(fs.readFileSync(new URL('hub-game.json', import.meta.url), 'utf8')), past = Math.round(mean(part(0, 0), x => x.past) / mean(part(0, 0), x => x.road) * 100), both = [...part(0, 0), ...part(1, 0)], bothH = [...part(0, 1), ...part(1, 1)], fall = Math.round((1 - mean(bothH, x => x.metal) / mean(both, x => x.metal)) * 100), falls = bothH.filter((x, j) => x.metal < both[j].metal).length;
   fs.writeFileSync(new URL('hub.md', import.meta.url), `# «Перевал»: склад посередине или перекрёсток
 
-Статус: **v1, 26 декабря 2026, предложение Клода.** Собрано \`hub.mjs\`, руками не править. Главное расхождение модели с игрой: в игре груз Луны перегружают на «Перевале», в модели машины едут прямо. Здесь проба рядом с моделью: сама она не изменилась.
+Статус: **v1, 26 декабря 2026, предложение Клода.** Собрано \`hub.mjs\`, руками не править. Первую пробу проверяющий снял: в ней склад заказывал руды больше, чем влезает, машины стояли у него гружёные, и металла выходило меньше. Главное расхождение модели с игрой: в игре груз Луны перегружают на «Перевале», в модели машины едут прямо. Здесь проба рядом с моделью: сама она не изменилась.
 
 ## Как в игре
 
-Копия ядра геймплея, коммит ${G.commit}, сутки, ${G.seeds} зерна, человек дома. **${n(G.hub_boxes_pct)} % ящиков начинают или кончают путь на «Перевале»:** ${n(G.hub_in)} ящиков в сутки приходит, ${n(G.hub_out)} уходит, рейсов всего ${n(G.runs)}. Вода там делает остановку на пути к теплицам, руда на пути к «Горну».
+Копия ядра геймплея, коммит ${G.commit}, сутки, ${G.seeds} зерна, человек дома. **Семь ящиков из десяти идут через «Перевал»:** из ${n(G.crates)} за сутки туда привезли ${n(G.hub_in)}. Каждый такой ящик грузят дважды. Рейсов всего ${n(G.runs)}, из них ${n(G.hub_runs_pct)} % начинаются или кончаются там. Вода делает там остановку на пути к теплицам, руда на пути к «Горну».
 
 ## Что будет, если поставить такой склад в модель
 
@@ -65,13 +65,14 @@ ${ROW(0)}
 ${H}
 ${ROW(1)}
 
-Порог записан до прогона: в обычном мире с закрытым рудником «Горн» сидит без титановой руды на треть меньше, в шести мирах из восьми, а металла на «Ворота» идёт не меньше прежнего. **${third(1) || third(2) ? 'Перейдён' : 'Не перейдён ни с одним складом'}.** Поэтому в модели всё остаётся как было.
+Порог записан до прогона: в обычном мире с закрытым рудником «Горн» сидит без титановой руды на треть меньше, в двенадцати мирах из шестнадцати, а металла на «Ворота» идёт не меньше прежнего. **${third(1) || third(2) ? 'Перейдён' : 'Не перейдён ни с одним складом'}.** Поэтому в модели всё остаётся как было.
 
 ## Что из этого следует
 
-- **Склад посередине в модели не лечит, а гоняет машины.** С запасами как в игре рейсов в спокойном мире больше на ${pc(2, 1, x => x.trips)} %, а металла на «Ворота» меньше на ${-pc(2, 1, x => x.metal)} %, в ${ways(2, 1, x => x.metal)[1]} мирах из ${WORLDS}. В обычных мирах, с закрытым рудником и без, меньше на ${fall} %, в ${falls} мирах из ${2 * WORLDS}: руда, которой до «Горна» три километра, сначала едет на «Перевал».
-- **Один прок у него есть, и он дорогой.** Если держать там полсуток всего, что едет по дорогам, закрытый на сутки рудник «Горн» не заметит: без железа ${n(mean(part(3, 2), dry('gorn.ore_fe')))} ч вместо ${n(mean(part(3, 0), dry('gorn.ore_fe')))}. За это рейсов на ${pc(3, 2, x => x.trips)} % больше каждый день.
-- **${past} % груза дорог и так едет мимо его ворот,** без всякого склада. «Перевал» стоит на перекрёстке. Его дело в мире не хранить, а встречать: диспетчер, досмотр, ремонт, еда, ночлег.
+- **Склад посередине прибавляет рейсы, а не металл.** С запасами как в игре рейсов в спокойном мире больше на ${pc(2, 1, x => x.trips)} %, с запасом на полсуток на ${pc(2, 2, x => x.trips)} %, во всех мирах. Металла на «Ворота» в спокойном мире столько же, разница ${Math.abs(pc(2, 1, x => x.metal))} %.
+- **С налётами скорее хуже, но твёрдо не доказано.** С запасами как в игре металла в обычных мирах меньше на ${fall} %, в ${falls} мирах из ${2 * WORLDS}. Возможная причина: больше рейсов, больше машин на опасной дороге. Но рудник в этих мирах захватывают по-разному, и случай здесь велик.
+- **Один прок у него есть, и он дорогой.** С запасом на полсуток «Горн» в спокойном мире не заметит, что рудник закрыт на сутки: без железа ${n(mean(part(3, 2), dry('gorn.ore_fe')))} ч вместо ${n(mean(part(3, 0), dry('gorn.ore_fe')))}. В мире с налётами этого уже не видно.
+- **${past} % груза дорог и так едет мимо его ворот,** без всякого склада. «Перевал» стоит на перекрёстке. Моё предложение: его дело в большом мире не хранить, а встречать: диспетчер, досмотр, ремонт, еда, ночлег.
 
 ## Для игры
 

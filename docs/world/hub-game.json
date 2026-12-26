@@ -2,9 +2,11 @@
  "commit": "1bee56ff",
  "seeds": 4,
  "hours": 24,
- "boxes": 6357,
+ "_": "hauls: every time a crate is carried from one place to another; a crate through the hub is hauled twice",
+ "hauls": 6357,
+ "crates": 3793,
  "runs": 1320,
  "hub_in": 2662,
  "hub_out": 2564,
- "hub_boxes_pct": 82
+ "hub_runs_pct": 80
 }

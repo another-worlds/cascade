@@ -363,7 +363,7 @@ class World {
         const back = v.at === a.id ? 0 : (this.lanes.get(v.at + '>' + a.id)?.h ?? null); if (back === null || (f.liner && back > 0)) continue; if (back > 0) { const s = this.P[v.at]; const fuel = s.outside ? 0 : this.empty(v, a.id); if (fuel > 0 && fuel > s.stock.water - s.folk.water * 2) continue; }
         const list = []; let vital = false, soon = false;
         for (const { g, need } of goods) {
-          const want = b.outside ? Infinity : b.cap[g] * 0.92 + need * (lane.h + (f.extra_h || 0) + full / T / f.th) / 24 - b.stock[g] - b.coming[g]; if (want < 1) continue;
+          const want = b.outside ? Infinity : b.cap[g] * 0.92 + (b.strict ? 0 : need * (lane.h + (f.extra_h || 0) + full / T / f.th) / 24) - b.stock[g] - b.coming[g]; if (want < 1) continue; // strict: a store that uses nothing itself orders only what fits today (hub.mjs)
           const can = a.outside ? Infinity : a.stock[g] - a.promised[g] - Math.min(a.needs[g] * R.keep_days, a.cap[g] * 0.45); if (can < 1) continue;
           const cover = b.outside ? 99 : (b.stock[g] + b.coming[g]) / need, o = this.goods[g], urge = Math.max(0, 1 - cover / R.urgent_days);
           const worth = b.price[g] - a.price[g] + o.base * urge * (o.vital ? 4 : 1); if (worth <= 0) continue;

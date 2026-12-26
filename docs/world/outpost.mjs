@@ -25,7 +25,7 @@ export class Outpost extends World {
   fence(G) {
     const s = this.P[G.fence], z = this.men?.zane; if (!z || !this.steps) return super.fence(G); this.pay('«Ржавые»', s.id, Math.min(this.money['«Ржавые»'], G.people * G.cr_day));
     for (const g of this.G) { const have = this.loot[g]; if (have < 1) continue; const rate = s.price[g] / this.goods[g].base, broke = this.money['«Ржавые»'] < G.people * G.cr_day, keep = this.goods[g].base >= 300 && rate < this.K.hold_price && !broke && have < 40 * T;
-      if (keep) { if (!z.holds?.[g] && have > 8 * T && !(z.quiet > this.t)) { (z.holds ??= {})[g] = this.tell('zane', `придерживает ${n(have / T)} т краденого (${this.goods[g].name}): в «Куполе» дают только ${Math.round(rate * 100)} % обычной цены`, this.seen?.at(-1)?.id); } continue; }
+      if (keep) { if (!z.holds?.[g] && have > 8 * T && !(z.quiet > this.t)) { (z.holds ??= {})[g] = this.tell('zane', `придерживает ${n(have / T)} т краденого (${this.goods[g].name}): в «Куполе» дают только ${Math.round(rate * 100)} % обычной цены`, this.seen?.filter(x => x.road.includes(this.goods[g].name)).at(-1)?.id); } continue; }
       const kg = Math.min(have, Math.max(0, s.cap[g] - s.stock[g])); if (kg <= 0) continue; const sum = kg / T * s.price[g] * G.half; this.loot[g] -= kg; s.stock[g] += kg; this.pay(s.id, '«Ржавые»', sum); this.pay('«Ржавые»', 'zane', sum * 0.1);
       const f = this.flow[`rust>${s.id}:${g}`] ??= { kg: 0, by: {} }; f.kg += kg; f.by.rust = (f.by.rust || 0) + kg; if (z.holds?.[g]) { this.tell('zane', `продаёт ${n(kg / T)} т (${this.goods[g].name}): ${broke ? '«Ржавым» нечего есть' : 'цена поднялась'}`, z.holds[g]); z.holds[g] = null; z.quiet = this.t + 190; } }
   }
@@ -34,7 +34,7 @@ export class Outpost extends World {
   raidMine() { if (!this.steps) return super.gang(); this.retake(); }
   retake() {
     const G = this.d.gang, m = this.P[G.takes], post = this.P[G.post], M = this.men, day = this.t / 24, ammo = post.stock.ammo / T;
-    if (!m.taken) { if (day < (this.quiet || 0)) return this.fence(G); const was = this.events.length; super.gang(); if (m.taken) this.word(this.events[was].id, day); return; }
+    if (!m.taken) { if (day < (this.quiet || 0)) return this.fence(G); const was = this.events.length; super.gang(); if (m.taken) this.word(this.events.slice(was).find(e => e.kind === 'захват').id, day); return; }
     const since = day - this.held_.day; if (M.anna.rest > day || since < 1) return; const late = day > M.anna.word.day, hidden = !M.brock.told && this.off !== 'brock'; let have = ammo - (hidden ? 1 : 0);
     if (hidden && (since >= 4 || (late && ammo < G.fight_t + 1))) { M.brock.told = this.tell('brock', `признаётся, что прятал тонну зарядов на конвой. До этого говорил сержанту, что её нет`, M.anna.word.id); have = ammo; }
     if (have >= G.fight_t || (late && have >= G.fight_t * 0.6)) {
