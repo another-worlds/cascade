@@ -1,36 +1,36 @@
 {
  "gorn": {
-  "norm": 25012,
-  "pushed": 27515,
+  "norm": 24853,
+  "pushed": 27525,
   "broke": [
-   1.2,
+   1.3,
    3.2
   ],
   "better": 10,
   "of": 12
  },
  "rudny+gorn": {
-  "norm": 53899,
-  "pushed": 59317,
+  "norm": 54416,
+  "pushed": 60156,
   "broke": [
-   2.4,
-   8.2
+   2.3,
+   8.4
   ],
-  "better": 11,
+  "better": 10,
   "of": 12
  },
  "sever": {
-  "norm": 85553,
+  "norm": 85364,
   "pushed": 93189,
   "broke": [
-   1.9,
+   2.2,
    6.9
   ],
   "better": 11,
   "of": 12
  },
  "ice": {
-  "norm": 50987,
+  "norm": 50839,
   "pushed": 48439,
   "broke": [
    0.8,

@@ -1,4 +1,4 @@
-// Name, heat and insurance in the model: every driver on the Moon chooses for each trip to speak or to be silent, and the post answers. Run: node docs/world/silence.mjs cases   then   silence.mjs try
+// Name, heat and insurance in the model: every driver on the Moon chooses for each trip to speak or to be silent, and the post answers. Run: node docs/world/silence.mjs cases, then try, then nopost
 // The rules are of ox-signals.md (branch claude/2026-12-26-ox-signatures): silence hides the name and not the machine; the insurance pays only those who spoke; the post checks the silent.
 // Second version: in the first one the premium was left out of the driver's choice and the post spent time on those it never stopped, so the answer was in the formula. Now both are counted.
 // Written before the first run of this version: an effect on the mine or on the raids is seen when 15 worlds of 20 move the same way; it is firm when it stays seen with every guess moved.
@@ -8,7 +8,7 @@ import { World, read, plain } from './model.mjs';
 import { pool } from './jobs.mjs';
 const T = 1000, DAYS = 60, WORLDS = 20;
 const K = { saves: 0.5, crews: 2, check_h: 0.75, sees: 0.7, stop_h: 0.25, gate_h: 0.25, hour_cr: 60, lost: 2, weak: 1 }; // guesses but for `sees` (the mast of «Кордон» sees 70 % of the roads): silence saves half of the raids; two crews, 45 minutes a check; a quarter of an hour on the road and at the gate; an hour of an «Ox» is 60; a silent one that broke down is found twice as late; with all crews busy the raids double
-const CASES = [['все', 1], ['все', 0.5], ['все', 0.25], ['говорящие', 1], ['говорящие', 0.5], ['никто', 0]], TRY = [['молчание бережёт 30 % налётов', { saves: 0.7 }], ['молчание бережёт 70 %', { saves: 0.3 }], ['проверка идёт 20 минут', { check_h: 0.33 }], ['проверка идёт полтора часа', { check_h: 1.5 }], ['пост видит треть дорог', { sees: 0.35 }], ['пост видит десятую часть', { sees: 0.1 }], ['час «Вола» стоит 20 кр, а не 60', { hour_cr: 20 }], ['поста нет: никто не проверяет', { sees: 0 }]], HALF_W = 10;
+const CASES = [['все', 1], ['все', 0.5], ['все', 0.25], ['говорящие', 1], ['говорящие', 0.5], ['никто', 0]], TRY = [['молчание бережёт 30 % налётов', { saves: 0.7 }], ['молчание бережёт 70 %', { saves: 0.3 }], ['проверка идёт 20 минут', { check_h: 0.33 }], ['проверка идёт полтора часа', { check_h: 1.5 }], ['пост видит треть дорог', { sees: 0.35 }], ['пост видит десятую часть', { sees: 0.1 }], ['час «Вола» стоит 20 кр, а не 60', { hour_cr: 20 }], ['пост видит пятидесятую часть', { sees: 0.02 }], ['поста нет: никто не проверяет', { sees: 0 }]], HALF_W = 10, NOPOST = [['все', 1], ['все', 0.5], ['говорящие', 1], ['никто', 0]];
 export class Quiet extends World {
   constructor(raw, opt) { super(raw, opt); this.k = { ...K, ...(opt.k || {}) }; this.who = opt.who; this.share = opt.share; this.money['страховая'] = 0; let d = (opt.seed || 1) * 104729; this.dice = () => { d = d + 0x6D2B79F5 | 0; let t = Math.imul(d ^ d >>> 15, 1 | d); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; for (const v of this.ships) v.nerve = Math.exp((this.dice() - 0.5) * 1.6); this.hush = []; this.checks = []; this.due = 0; this.mean = 1; this.zeroes(); }
   zeroes() { this.q = { trips: 0, silent: 0, checked: 0, robbed: 0, lost: 0, back: 0, premium: 0, busy: 0, steps: 0, by: {} }; }
@@ -34,9 +34,9 @@ const live = m => { const w = new Quiet(read(), m).warm(25); w.zeroes(); w.hush 
 if (process.send) process.on('message', m => process.send(live(m), () => process.disconnect()));
 else {
   const S = k => Array.from({ length: k }, (_, i) => i + 1), F = new URL('silence.json', import.meta.url), mean = (a, f) => a.reduce((x, y) => x + f(y), 0) / a.length, n = (x, d = 0) => (x < 0 ? '−' : '') + Math.abs(x).toFixed(d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  const what = process.argv[2]; if (what) { const jobs = what === 'try' ? TRY.flatMap(([, k]) => S(HALF_W).map(seed => ({ seed, who: 'никто', share: 0, k }))) : CASES.flatMap(([who, share]) => S(WORLDS).map(seed => ({ seed, who, share }))), r = await pool(fileURLToPath(import.meta.url), jobs), out = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : {}; out[what] = r; fs.writeFileSync(F, JSON.stringify(out) + '\n'); }
-  const J = JSON.parse(fs.readFileSync(F, 'utf8')); if (J.cases && J.try) {
-    const at = (a, i, k) => a.slice(i * k, (i + 1) * k), A = CASES.map(([w, s], i) => ({ w, s, r: at(J.cases, i, WORLDS) })), B = TRY.map(([t], i) => ({ t, r: at(J.try, i, HALF_W) })), base = A[0].r, none = A.at(-1).r, sh = a => mean(a, x => x.silent / x.trips) * 100, sign = (a, k) => { const u = a.filter((x, i) => x[k] > base[i][k] + 1e-9).length, d = a.filter((x, i) => x[k] < base[i][k] - 1e-9).length; return a === base ? '' : u + d ? ` (${u}, ${d})` : ' (так же)'; };
+  const what = process.argv[2]; if (what) { const jobs = what === 'nopost' ? NOPOST.flatMap(([who, share]) => S(HALF_W).map(seed => ({ seed, who, share, k: { sees: 0 } }))) : what === 'try' ? TRY.flatMap(([, k]) => S(HALF_W).map(seed => ({ seed, who: 'никто', share: 0, k }))) : CASES.flatMap(([who, share]) => S(WORLDS).map(seed => ({ seed, who, share }))), r = await pool(fileURLToPath(import.meta.url), jobs), out = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : {}; out[what] = r; fs.writeFileSync(F, JSON.stringify(out) + '\n'); }
+  const J = JSON.parse(fs.readFileSync(F, 'utf8')); if (J.cases && J.try && J.nopost) {
+    const at = (a, i, k) => a.slice(i * k, (i + 1) * k), A = CASES.map(([w, s], i) => ({ w, s, r: at(J.cases, i, WORLDS) })), B = TRY.map(([t], i) => ({ t, r: at(J.try, i, HALF_W) })), N = NOPOST.map(([w, s], i) => ({ w, s, r: at(J.nopost, i, HALF_W) })), base = A[0].r, none = A.at(-1).r, sh = a => mean(a, x => x.silent / x.trips) * 100, sign = (a, k) => { const u = a.filter((x, i) => x[k] > base[i][k] + 1e-9).length, d = a.filter((x, i) => x[k] < base[i][k] - 1e-9).length; return a === base ? '' : u + d ? ` (${u}, ${d})` : ' (так же)'; };
     const goods = Object.entries(none.reduce((o, x) => { for (const [g, [a, b]] of Object.entries(x.by)) { (o[g] ??= [0, 0])[0] += a; o[g][1] += b; } return o; }, {})).map(([g, [a, b]]) => [g, b / a * 100, b]).filter(x => x[1] >= 0.5).sort((a, b) => b[1] - a[1]), W = plain(read()), name = g => W.goods.find(x => x.id === g).name, loud = B.filter(b => sh(b.r) > 5);
     fs.writeFileSync(new URL('silence.md', import.meta.url), `# Кто молчит на дорогах Луны и что от этого в мире
 
@@ -50,7 +50,13 @@ else {
 **Пока на дороге есть пост, молчат единицы, и мир этого не замечает.** Даже совсем без страховки замолкает ${n(sh(none), 1)} % рейсов. Молчание бережёт половину возможного налёта, а проверка отнимает у водителя полчаса, и полчаса дороже: налёт редок, а пост видит семь машин из
 десяти.
 
-**Держит тишину не страховка, а пост.** ${loud.length ? `Больше одного рейса из двадцати молчит только в таких мирах: ${loud.map(b => b.t).join('; ')}.` : 'Ни одна из догадок, сдвинутая в одиночку, не поднимает долю молчащих до одного рейса из двадцати.'}
+**Дорогу держит говорящей любое из двух: пост или полная страховка со сбором со всех.** Нужно потерять оба, чтобы замолчали.
+
+| Поста нет, а страховка | Возвращает | Молчат, % рейсов | Рудник в захвате, сут |
+| --- | --- | --- | --- |
+${N.map(a => `| ${a.w === 'никто' ? 'никакой' : 'платят ' + a.w} | ${a.w === 'никто' ? '–' : n(a.s * 100) + ' %'} | ${n(sh(a.r), 1)} | ${n(mean(a.r, x => x.held), 1)}${sign(a.r, 'held')} |`).join('\n')}
+
+Половины возврата уже мало. А страховка, за которую платит только говорящий, не держит ничего: сбор съедает весь её смысл. **Почему всё так хрупко:** с рейса на кону меньше кредита, поэтому хватает и слабого поста.
 
 | Кто платит страховку | Сколько возвращает | Молчат, % рейсов | Пост занят, % | Налётов за ${DAYS} суток | Рудник в захвате, сут | Металла, т в сутки | Платят и получают, кр в сутки |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -72,7 +78,7 @@ ${B.map(b => `| ${b.t} | ${n(sh(b.r), 1)} | ${n(mean(b.r, x => x.busy) * 100)} |
 ## Зачем тогда страховка
 
 - **Она нужна тому, кто везёт, а не дороге.** Налёт на модули отнимает 4 680 кр, это месяц зарплаты водителя. Страховка превращает такую беду в ${n(mean(base, x => x.premium / x.trips), 1)} кр с рейса.
-- **Кто за неё платит, почти всё равно.** Сбор со всех или только с говорящих даёт один и тот же мир. Проще сбор со всех рейсов: его не обойти.
+- **Платить должны все рейсы.** Пока пост на месте, разницы нет. Но если он пропадёт, держать дорогу будет только сбор со всех: платишь всё равно, а получишь, только если говорил.
 - **Молчание в игре это поступок, а не привычка мира.** Безымянная точка редка, поэтому её видно, и за ней сразу едут.
 
 ## Что взять игре
@@ -82,7 +88,7 @@ ${B.map(b => `| ${b.t} | ${n(sh(b.r), 1)} | ${n(mean(b.r, x => x.busy) * 100)} |
 | Страховка груза | сбор со всех рейсов, около ${n(mean(base, x => x.premium / x.trips), 1)} кр в среднем; возвращает всё, если позывной был включён | касса сходится сама |
 | Сколько молчащих на дорогах без игрока | не больше одной машины в сутки, с модулями или деталями | ${n(mean(none, x => x.silent) / DAYS, 1)} рейса в сутки по счёту, если страховки нет |
 | Пост | проверяет каждую точку, которую видит и на которую есть экипаж, 45 минут | этим он и держит тишину |
-| Пост разбит или занят боем | через сутки точек без имён становится больше | единственный способ увидеть тихие дороги |
+| Тихие дороги | только если вместе пропали пост и страховка | одного из двух мало: в счёте держит и то, и другое |
 
 ## Чего здесь нет и что догадка
 
@@ -91,5 +97,5 @@ ${B.map(b => `| ${b.t} | ${n(sh(b.r), 1)} | ${n(mean(b.r, x => x.busy) * 100)} |
 - Тепло и радар в счёт не входят: точку видно всегда. Лодки в небе здесь говорят все.
 `);
     console.log('silence.md: without insurance', n(sh(none), 2), '%;', B.map(b => `${b.t}: ${n(sh(b.r), 1)} %, held ${n(mean(b.r, x => x.held), 1)}${sign(b.r, 'held')}`).join('; '));
-  } else console.log('need both: silence.mjs cases, silence.mjs try');
+  } else console.log('need all three: silence.mjs cases, try, nopost');
 }

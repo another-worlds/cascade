@@ -218,7 +218,7 @@ export class World {
   }
   /** People save water and food when the store runs dry: the rule of the game, softened. */
   cut(s, g) {
-    if (!this.d.rules.vital.includes(g)) return s.stock[g] > 0 ? s.thrift ?? 1 : 0; // a place without money lives more simply
+    if (!this.d.rules.vital.includes(g)) return s.stock[g] > 0 ? (g === 'meds' ? 1 : s.thrift ?? 1) : 0; // a place without money lives more simply, but not without its medicine
     const days = s.stock[g] / Math.max(1, s.folk[g]), lim = this.d.rules.ration_days, k = `ration:${s.id}:${g}`;
     if (days < lim && !s.ration[g]) { s.ration[g] = true; this.say('норма', s.id, `${s.name}: ${this.goods[g].name} по норме, ${s.people.toLocaleString('ru')} чел.`, { key: k, good: g, people: s.people, cause: this.open.get(`low:${s.id}:${g}`) || this.why(s, g) }); }
     if (days > lim * 2 && s.ration[g]) { s.ration[g] = false; this.close(k, 'норму сняли', s.id, `${s.name}: ${this.goods[g].name} снова без нормы`, { good: g, people: s.people }); }

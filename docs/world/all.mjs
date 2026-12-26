@@ -1,5 +1,7 @@
 // Rebuild the whole model. Steps that do not need each other run side by side, on half of the cores. Run from anywhere: node docs/world/all.mjs
+// node docs/world/all.mjs after LOG   goes on from the place where the run with this log has stopped
 // node docs/world/all.mjs quick   leaves out seven long measurements and keeps their last numbers: about a minute
+import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HALF } from './jobs.mjs';
@@ -7,7 +9,7 @@ const quick = process.argv[2] === 'quick', here = fileURLToPath(new URL('.', imp
 // name: [processes, what must be ready before]. ends.mjs and water/place.mjs write into pages that build.mjs also touches.
 const S = {
   check: [11, []], build: [12, ['check']], waves: [11, ['check']], big: [9, ['check']], people: [1, ['check']], 'anchors/money': [8, ['check']], outpost: [1, ['outpost compare']], day: [1, ['outpost']],
-  ...(quick ? {} : { push: [16, ['check']], 'moon/power': [16, ['check']], 'outpost compare': [16, ['check']], 'dark/dark': [12, ['build']], 'silence cases': [16, ['check']], 'silence try': [16, ['silence cases']], budget: [16, ['check']], waste: [12, ['build']], 'places/ports compare': [16, ['check']], 'places/mine try': [16, ['check']], 'places/everyone find': [16, ['check']], 'anchors/error flows': [16, ['check']], 'anchors/error free': [16, ['check']], 'anchors/error new': [16, ['check']] }),
+  ...(quick ? {} : { push: [16, ['check']], 'moon/power': [16, ['check']], 'outpost compare': [16, ['check']], 'dark/dark': [12, ['build']], 'silence cases': [16, ['check']], 'silence try': [16, ['silence cases']], 'silence nopost': [16, ['silence try']], budget: [16, ['check']], waste: [12, ['build']], 'places/ports compare': [16, ['check']], 'places/mine try': [16, ['check']], 'places/everyone find': [16, ['check']], 'anchors/error flows': [16, ['check']], 'anchors/error free': [16, ['check']], 'anchors/error new': [16, ['check']] }),
   land: [1, ['build']], ends: [1, ['build', 'people']], books: [1, ['build']], draw: [1, ['build']], work: [1, ['build', 'push', 'outpost compare']], pult: [1, ['check']],
   'metal/place': [1, ['build']], 'water/place': [1, ['build', 'ends']], 'water/thing': [1, ['build']], 'water/tanker': [1, ['build']], 'moon/passports': [1, ['build']],
 };
@@ -18,7 +20,7 @@ S['places/districts'] = [1, ['build', 'people', ...(quick ? [] : ['anchors/error
 S['places/sheets'] = [1, ['places/districts']];
 S['anchors/page'] = [1, ['build', 'people', 'land', 'books', 'anchors/money', ...Object.keys(S).filter(k => k.startsWith('anchors/error'))]];
 for (const x of Object.values(S)) x[1] = x[1].filter(k => S[k]);
-const done = new Set(), on = new Map(); let free = HALF, bad = null;
+const done = new Set(process.argv[2] === 'after' ? fs.readFileSync(process.argv[3], 'utf8').split('\n').map(x => x.match(/^да  (.+), \d+ с$/)?.[1]).filter(Boolean) : []), on = new Map(); let free = HALF, bad = null;
 await new Promise(end => {
   const turn = () => {
     if (!on.size && (bad || done.size === Object.keys(S).length)) return end();

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1440" font-family="'Segoe UI', 'Noto Sans', Arial, sans-serif" role="img" aria-label="Сорок шесть человек: долги и одна цепочка">
 <defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f3e3b4"/><rect width="5" height="10" fill="#b98a1a"/></pattern><marker id="road" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#6b6255"/></marker></defs><rect width="1900" height="1440" fill="#f6f4ef"/>
 <text x="28.0" y="36.0" font-size="24" fill="#1b2733" font-weight="700">Лист 10. Сорок шесть человек одного мира: кто кому должен и куда доходит один долг</text>
-<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">Все живут в одной модели. Долги, нужды и имена придуманы, цепочка внизу вышла сама: мир 12, сценария нет.</text>
+<text x="28.0" y="57.0" font-size="14" fill="#5b6b7a">Все живут в одной модели. Долги, нужды и имена придуманы, цепочка внизу вышла сама, сценария нет: мир 10. До захвата рудника этот долг доходит в 5 мирах из 40.</text>
 <rect x="40.0" y="84.0" width="350.0" height="658.0" fill="#fff" stroke="#7a4f9a" stroke-width="1.8" rx="10"/>
 <text x="54.0" y="110.0" font-size="16" fill="#7a4f9a" font-weight="700">«Рудный-7», двор и город под ним</text>
 <circle cx="60.0" cy="132.0" r="5.0" fill="#7a4f9a" stroke="none" stroke-width="1.5"/>
@@ -187,9 +187,9 @@
 <text x="412.0" y="476.0" font-size="14" fill="#1b2733">Красная линия это долг, от того, кто должен, к тому, кто дал; число в кредитах. Красная точка: даёт в долг.</text>
 <text x="412.0" y="497.0" font-size="14" fill="#1b2733">Почти все долги порта держит один человек, Аркадий Шах; на руднике дают двое, лавка Марш и бар Вальда.</text>
 <text x="412.0" y="518.0" font-size="14" fill="#1b2733">Мадам Зейн скупает краденое, и должны ей на дороге и под землёй: водитель «Обоза», маркшейдер, весовщик.</text>
-<text x="412.0" y="590.0" font-size="14" fill="#5b6b7a">За 60 суток решали 34 человека из 46. Решений 114, счёт денег и тонн сошёлся.</text>
+<text x="412.0" y="590.0" font-size="14" fill="#5b6b7a">За 60 суток решали 35 человека из 46. Решений 97, счёт денег и тонн сошёлся.</text>
 <rect x="40.0" y="768.0" width="1820.0" height="628.0" fill="#fdf8ea" stroke="#b98a1a" stroke-width="1.6" rx="10"/>
-<text x="62.0" y="798.0" font-size="19" fill="#1b2733" font-weight="700">Один долг: Данила Рош должен скупщице. Что вышло за 16 суток</text>
+<text x="62.0" y="798.0" font-size="19" fill="#1b2733" font-weight="700">Один долг: Данила Рош должен скупщице. Что вышло за 43 суток</text>
 <path d="M200.0 894.0L1850.0 894.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="56.0" y="892.0" font-size="14" fill="#1b2733" font-weight="700">Дорога и рудник</text>
 <path d="M200.0 982.0L1850.0 982.0" fill="none" stroke="#e2d9bf" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
@@ -208,78 +208,85 @@
 <text x="56.0" y="1332.0" font-size="14" fill="#1b2733" font-weight="700">Тим Морн</text>
 <text x="56.0" y="1348.0" font-size="11" fill="#5b6b7a">забойщик «Рудного-7»</text>
 <text x="210.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">9</text>
-<text x="306.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">10</text>
-<text x="402.9" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">11</text>
-<text x="499.4" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">12</text>
-<text x="595.9" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">13</text>
-<text x="692.4" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">14</text>
-<text x="788.8" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">15</text>
-<text x="885.3" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">16</text>
-<text x="981.8" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">17</text>
-<text x="1078.2" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">18</text>
-<text x="1174.7" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">19</text>
-<text x="1271.2" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">20</text>
-<text x="1367.6" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">21</text>
-<text x="1464.1" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">22</text>
-<text x="1560.6" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">23</text>
-<text x="1657.1" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">24</text>
-<text x="1753.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">25</text>
-<text x="1850.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">26</text>
+<text x="312.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">10</text>
+<text x="415.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">11</text>
+<text x="517.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">12</text>
+<text x="620.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">13</text>
+<text x="722.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">14</text>
+<text x="825.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">15</text>
+<text x="927.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">16</text>
+<text x="1030.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">17</text>
+<text x="1132.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">18</text>
+<text x="1235.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">19</text>
+<text x="1337.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">20</text>
+<text x="1440.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">21</text>
+<text x="1645.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">51</text>
+<text x="1747.5" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">52</text>
+<text x="1850.0" y="828.0" font-size="11" fill="#5b6b7a" text-anchor="middle">53</text>
+<path d="M1542.5 840.0L1542.5 1368.0" fill="none" stroke="#b98a1a" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 6"/>
+<text x="1542.5" y="814.0" font-size="11" fill="#b98a1a" text-anchor="middle">прошло 28 суток</text>
 <text x="150.0" y="828.0" font-size="11" fill="#5b6b7a">сутки</text>
-<path d="M230.09803921568633 982 C254.09803921568633 938 329.7009803921569 938 353.7009803921569 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M230.09803921568633 982 C254.09803921568633 938 388.9901960784313 938 412.9901960784313 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M413.0 894.0L595.9 894.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
-<path d="M595.8823529411765 894 C619.8823529411765 982 571.8823529411765 982 595.8823529411765 1070" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M595.9 1070.0L704.4 1070.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
-<path d="M704.4117647058823 1070 C728.4117647058823 982 680.4117647058823 982 704.4117647058823 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M595.8823529411765 894 C619.8823529411765 1070 817.078431372549 1070 841.078431372549 1246" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M230.1 982.0L873.2 982.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
-<path d="M595.8823529411765 1070 C619.8823529411765 1114 969.8235294117648 1114 993.8235294117648 1158" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M993.8235294117648 1158 C1017.8235294117648 1114 969.8235294117648 1114 993.8235294117648 1070" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M993.8235294117648 1070 C1017.8235294117648 982 969.8235294117648 982 993.8235294117648 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M841.1 1246.0L1066.2 1246.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
-<path d="M1066.1764705882354 1246 C1090.1764705882354 1290 1227.0784313725492 1290 1251.0784313725492 1334" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
-<path d="M1066.2 1246.0L1741.5 1246.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
-<text x="239.1" y="961.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">называет Зейн час, когда</text>
-<text x="239.1" y="974.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">пойдёт «Обоз»</text>
-<text x="362.7" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">у «Обоз 1» отняли 5.2 т,</text>
-<text x="362.7" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">железная руда</text>
-<text x="422.0" y="912.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">у «Обоз 1» отняли 6.4 т,</text>
-<text x="422.0" y="925.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">железная руда</text>
-<text x="604.9" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">захвачен «Ржавыми» после 12</text>
-<text x="604.9" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">налётов за десять суток</text>
-<text x="604.9" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">обещает Эльзе Морн отбить</text>
-<text x="604.9" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">рудник за трое суток</text>
-<text x="713.4" y="1088.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
-<text x="713.4" y="1101.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
-<text x="713.4" y="912.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">атаку отбили, двое раненых</text>
-<text x="850.1" y="1225.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">платит Зейн 900 кр, чтобы</text>
-<text x="850.1" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">брата выпустили с рудника</text>
-<text x="882.2" y="961.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">отдаёт долг, 1 200 кр,</text>
-<text x="882.2" y="974.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">получает Мадам Зейн</text>
-<text x="1002.8" y="1137.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">признаётся, что прятал</text>
-<text x="1002.8" y="1150.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">тонну зарядов на конвой</text>
-<text x="1002.8" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
-<text x="1002.8" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
-<text x="1002.8" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">«Кордон» отбил рудник на</text>
-<text x="1002.8" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">5-е сутки</text>
-<text x="1075.2" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">не может отдать долг в срок</text>
-<text x="1260.1" y="1326.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">возвращается на рудник</text>
-<text x="1732.5" y="1225.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke" text-anchor="end">отдаёт долг, 226 кр,</text>
-<text x="1732.5" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke" text-anchor="end">получает Гоша Колесо</text>
-<circle cx="230.1" cy="982.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="353.7" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
-<circle cx="413.0" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
-<circle cx="595.9" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
-<circle cx="595.9" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="704.4" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="704.4" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
-<circle cx="841.1" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="873.2" cy="982.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="993.8" cy="1158.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="993.8" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="993.8" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
-<circle cx="1066.2" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="1251.1" cy="1334.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
-<circle cx="1741.5" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<path d="M231.35416666666674 982 C255.35416666666674 938 224.4375 938 248.4375 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M231.35416666666674 982 C255.35416666666674 938 235.11458333333326 938 259.11458333333326 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M231.35416666666674 982 C255.35416666666674 938 259.671875 938 283.671875 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M231.35416666666674 982 C255.35416666666674 938 320.53125 938 344.53125 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M231.35416666666674 982 C255.35416666666674 938 366.44270833333326 938 390.44270833333326 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M390.4 894.0L722.5 894.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M722.5 894 C746.5 982 698.5 982 722.5 1070" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M722.5 1070.0L837.8 1070.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M837.8125 1070 C861.8125 982 813.8125 982 837.8125 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M231.4 982.0L914.7 982.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M722.5 894 C746.5 1070 959.0208333333333 1070 983.0208333333333 1246" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M722.5 1070.0L1042.8 1070.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M1042.8125 1070 C1066.8125 982 1018.8125 982 1042.8125 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M722.5 1070 C746.5 1114 1223.8125 1114 1247.8125 1158" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M722.5 1070.0L1350.3 1070.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<path d="M1350.3125 1070 C1374.3125 982 1326.3125 982 1350.3125 894" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M983.0208333333333 1246 C1007.0208333333333 1290 1394.6458333333335 1290 1418.6458333333335 1334" fill="none" stroke="#1b2733" stroke-width="1.6" opacity="0.55"/>
+<path d="M1418.6 1334.0L1726.1 1334.0" fill="none" stroke="#1b2733" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity="0.55"/>
+<text x="240.4" y="961.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">называет Зейн час, когда</text>
+<text x="240.4" y="974.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">пойдёт «Обоз»</text>
+<text x="257.4" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">«Обоз» грабят 5 раз</text>
+<text x="731.5" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">захвачен «Ржавыми» после 10</text>
+<text x="731.5" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">налётов за десять суток</text>
+<text x="731.5" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">обещает Эльзе Морн отбить</text>
+<text x="731.5" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">рудник за трое суток</text>
+<text x="846.8" y="1088.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
+<text x="846.8" y="1101.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
+<text x="846.8" y="912.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">атаку отбили, двое раненых</text>
+<text x="923.7" y="961.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">отдаёт долг, 1 200 кр,</text>
+<text x="923.7" y="974.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">получает Мадам Зейн</text>
+<text x="992.0" y="1225.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">платит Зейн 900 кр, чтобы</text>
+<text x="992.0" y="1238.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">брата выпустили с рудника</text>
+<text x="1051.8" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
+<text x="1051.8" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
+<text x="1051.8" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">атаку отбили, двое раненых</text>
+<text x="1256.8" y="1137.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">признаётся, что прятал</text>
+<text x="1256.8" y="1150.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">тонну зарядов на конвой</text>
+<text x="1359.3" y="1049.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">ведёт людей на рудник,</text>
+<text x="1359.3" y="1062.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">зарядов 2,5 т</text>
+<text x="1359.3" y="873.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">«Кордон» отбил рудник на</text>
+<text x="1359.3" y="886.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">7-е сутки</text>
+<text x="1427.6" y="1326.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke">возвращается на рудник</text>
+<text x="1717.1" y="1313.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke" text-anchor="end">покупает билет и улетает к</text>
+<text x="1717.1" y="1326.0" font-size="12" fill="#1b2733" stroke="#fdf8ea" stroke-width="4" paint-order="stroke" text-anchor="end">«Воротам»</text>
+<circle cx="231.4" cy="982.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="248.4" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="259.1" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="283.7" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="344.5" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="390.4" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="722.5" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="722.5" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="837.8" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="837.8" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="914.7" cy="982.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="983.0" cy="1246.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1042.8" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1042.8" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1247.8" cy="1158.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1350.3" cy="1070.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1350.3" cy="894.0" r="5.5" fill="#b5362b" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1418.6" cy="1334.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1726.1" cy="1334.0" r="5.5" fill="#b98a1a" stroke="#fff" stroke-width="1.5"/>
 </svg>

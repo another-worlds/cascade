@@ -15,8 +15,8 @@
 <text x="1190" y="335" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 170 т</text>
 <text x="1190" y="352" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 0,2, фидер</text>
 <path d="M1180 590L975.1 506.2" stroke="#7a4f9a" stroke-width="6.4" fill="none" opacity=".75"/><path d="M960 500L978.6 497.7L971.7 514.7Z" fill="#7a4f9a" opacity=".9"/>
-<text x="1120" y="455" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">металл 738 т</text>
-<text x="1120" y="472" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 159, лодка</text>
+<text x="1120" y="455" font-size="14" fill="#7a4f9a" font-weight="700" text-anchor="middle">металл 732 т</text>
+<text x="1120" y="472" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 158, лодка</text>
 <path d="M960 560L1168.9 645.5" stroke="#8a6d3b" stroke-width="2.0" fill="none" opacity=".75"/><path d="M1180 650L1166.2 651.9L1171.5 639.0Z" fill="#8a6d3b" opacity=".9"/>
 <text x="1050" y="655" font-size="14" fill="#8a6d3b" font-weight="700" text-anchor="middle">товары 10 т</text>
 <text x="1050" y="672" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 1,5, лодка</text>
@@ -40,7 +40,7 @@
 <text x="822" y="657" font-size="14" fill="#5b6b7a" text-anchor="end">рейсов в сутки 3,3, фидер</text>
 <path d="M430 900L478.9 900.0" stroke="#a4552d" stroke-width="11.1" fill="none" opacity=".75"/><path d="M500 900L478.9 911.5L478.9 888.5Z" fill="#a4552d" opacity=".9"/>
 <text x="330" y="800" font-size="14" fill="#a4552d" font-weight="700" text-anchor="middle">бедная руда 27 тыс. т</text>
-<text x="330" y="817" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 8,9, баржа</text>
+<text x="330" y="817" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 9,0, баржа</text>
 <path d="M850 860L816.2 860.0" stroke="#4b8b3b" stroke-width="6.2" fill="none" opacity=".75"/><path d="M800 860L816.2 850.9L816.2 869.1Z" fill="#4b8b3b" opacity=".9"/>
 <text x="700" y="1034" font-size="14" fill="#4b8b3b" font-weight="700" text-anchor="middle">еда 1,0 тыс. т, лекарства 3,4 т</text>
 <text x="700" y="1051" font-size="14" fill="#5b6b7a" text-anchor="middle">рейсов в сутки 3,5, каботажник</text>
@@ -66,7 +66,7 @@
 <text x="1316" y="90" font-size="20" fill="#1b2733" font-weight="700">«Архипелаг», пояс у Луны</text>
 <text x="1316" y="111" font-size="14" fill="#5b6b7a">35 000 чел. · десять связок островов</text>
 <text x="1316" y="140" font-size="15" fill="#1b2733">режет 1,10 млн т льда с камнем в сутки</text>
-<text x="1316" y="162" font-size="15" fill="#1b2733">даёт 738 тыс. т воды</text>
+<text x="1316" y="162" font-size="15" fill="#1b2733">даёт 740 тыс. т воды</text>
 <text x="1316" y="184" font-size="15" fill="#1b2733">сепаратор: 1,8 тыс. т металла</text>
 <text x="1316" y="206" font-size="15" fill="#1b2733">ток: 9,2 ГВт, почти весь на плавку льда</text>
 <rect x="1180" y="520" width="500" height="430" rx="8" fill="#ffffff" stroke="#1b2733" stroke-width="1.6"/>
@@ -104,13 +104,13 @@
 <path d="M1270 846L1430 796" stroke="#a4552d" stroke-width="6.4" opacity=".55"/>
 <text x="1346.8" y="814.4" font-size="12" fill="#5b6b7a" text-anchor="middle">1,5 тыс.</text>
 <path d="M1270 746L1430 796" stroke="#a4552d" stroke-width="5.1" opacity=".55"/>
-<text x="1346.8" y="762.4" font-size="12" fill="#5b6b7a" text-anchor="middle">345</text>
+<text x="1346.8" y="762.4" font-size="12" fill="#5b6b7a" text-anchor="middle">351</text>
 <path d="M1430 804L1430 694" stroke="#7a4f9a" stroke-width="6.0" opacity=".55"/>
-<text x="1430" y="754.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">969</text>
+<text x="1430" y="754.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">962</text>
 <path d="M1430 804L1590 854" stroke="#7a4f9a" stroke-width="2.8" opacity=".55"/>
 <text x="1506.8" y="831.6" font-size="12" fill="#5b6b7a" text-anchor="middle">26</text>
 <path d="M1430 694L1590 854" stroke="#7a4f9a" stroke-width="4.3" opacity=".55"/>
-<text x="1506.8" y="774.4" font-size="12" fill="#5b6b7a" text-anchor="middle">138</text>
+<text x="1506.8" y="774.4" font-size="12" fill="#5b6b7a" text-anchor="middle">139</text>
 <path d="M1590 909L1590 854" stroke="#a4552d" stroke-width="4.9" opacity=".55"/>
 <text x="1590" y="886.2" font-size="12" fill="#5b6b7a" text-anchor="middle">291</text>
 <path d="M1590 846L1430 686" stroke="#7a4f9a" stroke-width="4.9" opacity=".55"/>
@@ -120,13 +120,13 @@
 <path d="M1590 626L1270 646" stroke="#2f7fb8" stroke-width="4.8" opacity=".55"/>
 <text x="1436.4" y="628" font-size="12" fill="#5b6b7a" text-anchor="middle">239</text>
 <path d="M1430 686L1270 646" stroke="#2f7fb8" stroke-width="5.3" opacity=".55"/>
-<text x="1353.2" y="659.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">422</text>
+<text x="1353.2" y="659.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">423</text>
 <path d="M1270 654L1430 694" stroke="#4b8b3b" stroke-width="4.9" opacity=".55"/>
 <text x="1346.8" y="676.8000000000001" font-size="12" fill="#5b6b7a" text-anchor="middle">293</text>
 <path d="M1590 626L1430 796" stroke="#2f7fb8" stroke-width="3.3" opacity=".55"/>
 <text x="1513.2" y="700" font-size="12" fill="#5b6b7a" text-anchor="middle">46</text>
 <path d="M1430 686L1430 796" stroke="#2f7fb8" stroke-width="3.8" opacity=".55"/>
-<text x="1430" y="731.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">82</text>
+<text x="1430" y="731.1999999999999" font-size="12" fill="#5b6b7a" text-anchor="middle">81</text>
 <path d="M1590 846L1430 901" stroke="#a4552d" stroke-width="1.2" opacity=".55"/>
 <text x="1513.2" y="864.8" font-size="12" fill="#5b6b7a" text-anchor="middle">1,4</text>
 <rect x="1216" y="836" width="108" height="28" rx="5" fill="#eef2f5" stroke="#5b6b7a"/>
